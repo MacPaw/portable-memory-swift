@@ -53,7 +53,9 @@ public enum ClaudeAdapter {
             categories: ctype.map { [$0] } ?? [],
             importance: 0.5, confidence: 0.7, lifecycleState: "HOT", extractionState: "done",
             lastAccessed: nil, accessCount: 0, pinned: false, expirationDate: nil,
-            vaultRefs: [], speaker: nil)
+            vaultRefs: [], speaker: nil,
+            // RFC-0003 §4: a memory file is the agent's own note.
+            claimClass: ClaimClass.asserted, assertedBy: "agent:claude")
     }
 
     /// Parse a leading `---` YAML frontmatter block into a flat dictionary (nested keys

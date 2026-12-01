@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Accepted** 2026-12-02 — comment period closed 2026-10-05 with no objections; resolutions in §8 and on [issue #14](https://github.com/MacPaw/portable-memory/issues/14#issuecomment-7325913917). Implementation pending (format 1.2.0). |
+| **Status** | **Implemented** (format 1.2.0, both reference SDKs; fixture `Conformance/fixtures/sample-1.2.mem`, adapters per §4) — accepted 2026-12-02 after the comment period closed 2026-10-05 with no objections; resolutions in §8 and on [issue #14](https://github.com/MacPaw/portable-memory/issues/14#issuecomment-7325913917). |
 | **Discussion** | https://github.com/MacPaw/portable-memory/issues/14 |
 | **Target** | format **1.2.0** (minor, backward-compatible); depends on RFC-0002 for lossless carriage on non-episode kinds |
 | **Author** | MacPaw (Sergii Kryvoblotskyi) · created 2026-09-14 |

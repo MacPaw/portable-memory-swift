@@ -1,2 +1,2 @@
-{"aliases":["Al"],"canonicalName":"Alice","id":"ent_alice","sensitivity":"low","summary":"The user.","type":"person","updatedAt":"2023-11-14T22:13:20Z","x-crm":{"id":4711,"tier":"gold"}}
+{"aliases":["Al"],"assertedBy":"user:alice@example.com","canonicalName":"Alice","claimClass":"asserted","id":"ent_alice","sensitivity":"low","summary":"The user.","type":"person","updatedAt":"2023-11-14T22:13:20Z","x-crm":{"id":4711,"tier":"gold"}}
 {"aliases":[],"canonicalName":"MacPaw","id":"ent_macpaw","sensitivity":"low","summary":"Where Alice works.","type":"organization","updatedAt":"2023-11-14T22:13:20Z"}

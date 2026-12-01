@@ -136,7 +136,11 @@ public enum OpenAIAdapter {
             deletedAt: nil, metadata: meta, contextID: convID, categories: [],
             importance: 0.5, confidence: 0.7, lifecycleState: "HOT", extractionState: "done",
             lastAccessed: nil, accessCount: 0, pinned: false, expirationDate: nil,
-            vaultRefs: [], speaker: role.flatMap { memoryRoles.contains($0) ? $0 : nil })
+            vaultRefs: [], speaker: role.flatMap { memoryRoles.contains($0) ? $0 : nil },
+            // RFC-0003 §4: a conversation turn is `observed`; the export never names the account,
+            // so the person is the opaque `user:owner`, the assistant `agent:chatgpt`.
+            claimClass: ClaimClass.observed,
+            assertedBy: role == "user" ? "user:owner" : role == "assistant" ? "agent:chatgpt" : "system:chatgpt")
     }
 
     // MARK: - Saved-memories fallback
@@ -166,7 +170,9 @@ public enum OpenAIAdapter {
             deletedAt: nil, metadata: meta, contextID: nil, categories: [],
             importance: 0.5, confidence: 0.7, lifecycleState: "HOT", extractionState: "done",
             lastAccessed: nil, accessCount: 0, pinned: false, expirationDate: nil,
-            vaultRefs: [], speaker: nil)
+            vaultRefs: [], speaker: nil,
+            // RFC-0003 §4: a saved memory is the assistant's own note about the person.
+            claimClass: ClaimClass.asserted, assertedBy: "agent:chatgpt")
     }
 
     // MARK: - Helpers

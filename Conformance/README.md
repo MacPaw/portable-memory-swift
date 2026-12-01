@@ -7,7 +7,7 @@ How to claim a Portable Memory conformance level, and how to check a bundle.
 | Level | Requirement | How to demonstrate |
 |---|---|---|
 | **L0** | Read / Export | `BundleValidator().validate(bundle=...)` returns `ok` on your exported bundle. |
-| **L1** | Import / Merge | Export → import into a fresh store reproduces counts/content; a second import is a no-op (idempotent); foreign fields on every kind round-trip verbatim (format 1.2). |
+| **L1** | Import / Merge | Export → import into a fresh store reproduces counts/content; a second import is a no-op (idempotent); foreign fields on every kind and the provenance fields round-trip verbatim (format 1.2). |
 | **L2** | **Deletion propagation** (badge) | Delete an item, then prove it is unreachable via **every** route your engine supports + a tombstone was written (the probe below). |
 | **L3** | Governed | Full audit trail + Evidence Pack export + signed tombstones. |
 
@@ -74,7 +74,10 @@ fixture. Regenerate with `fixtures/generate_sample_1_1.py`.
 episode, a context, two entities, an edge, two facts, a fact link, an episode link, two
 preferences and a category, most carrying **foreign fields** — nested objects, floats and
 strings — so `ext` carriage is exercised on every kind, the id-less ones keyed by the SHA-256
-of their canonical native line. Both SDKs validate it, import it keeping every sidecar, and
+of their canonical native line — and typed provenance (RFC-0003): every episode carries the
+transfer adapter's `claimClass: imported` / `assertedBy: agent:chatgpt`, an entity is `asserted`
+by a `user:` principal, an edge and a fact are `inferred` by a `model:` principal, and a `merged`
+fact names what it consolidated in `mergedFrom`. Both SDKs validate it, import it keeping every sidecar, and
 re-export byte-identical streams and `CHECKSUMS`; the manifest declares `ext:all-kinds`.
 
 

@@ -46,6 +46,10 @@ def build_store() -> FixtureStore:
     text = (HERE / "transfer" / "sample-export.txt").read_text(encoding="utf-8")
     for e in TransferTextAdapter.parse_episodes(text, source="chatgpt", now=FIXED_NOW):
         e.context_id = SECTION_TO_CONTEXT.get(e.metadata.get("transfer_section", ""))
+        # The 1.1 fixture predates RFC-0003: strip the provenance pair the adapter now sets so
+        # the committed 1.1 bytes stay what a 1.1 writer produced.
+        e.claim_class = None
+        e.asserted_by = None
         store.import_episode(e, None)
     for cid, label, parent in (
         ("ctx_root", "Personal", None),

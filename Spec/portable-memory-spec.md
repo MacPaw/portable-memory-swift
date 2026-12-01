@@ -198,10 +198,24 @@ Vendors **may** add kinds; unknown kinds round-trip verbatim.
   information loss.
 - **Provenance** — edges carry `evidenceEpisodeIDs`; facts carry `episodeID`. Every
   derived assertion ties back to the episodes that justify it. Required for the
-  Evidence Pack (§7). *Typed* provenance — how a claim came to be (asserted / observed /
-  inferred / merged / imported), who asserted it, and merge lineage — is accepted for
-  format 1.2 in [RFC-0003](rfcs/0003-provenance-typing.md) (2026-12-02; normative once
-  implemented in both SDKs).
+  Evidence Pack (§6).
+- **Typed provenance** *(format 1.2, [RFC-0003](rfcs/0003-provenance-typing.md))* —
+  `episode`, `fact`, `edge` and `entity` MAY carry three optional fields. `claimClass`
+  says how the record came to be: `asserted` (stated by a person or an authoritative
+  source), `observed` (recorded as it happened), `inferred` (derived by a model or rule),
+  `merged` (consolidated from earlier records), `imported` (brought in through an adapter,
+  class unknown at source). The set is open: receivers MUST preserve values they do not
+  know, and SHOULD read a record without `claimClass` as `imported` when it arrived through
+  an adapter. `assertedBy` names the one principal who stands behind the claim, in
+  RFC-0001's `<type>:<id>` form — `user:alice@example.com`, `agent:claude-code`,
+  `model:gpt-5@2026-06` (`model:<name>@<version>` is a SHOULD), `system:mnemos`; it is
+  opaque to the format. `mergedFrom` lists the ids a `merged` record consolidated; the
+  merged-away records are expected to be superseded, not deleted. None of the three is
+  part of record identity (§4.1); on merge `claimClass` follows the surviving record and
+  `mergedFrom` lists are unioned. `speaker` keeps its meaning (who was talking on an
+  episode); `assertedBy` is the claimant. Adapters MUST carry the source's evidence time
+  into `eventTime` (episodes) or `tValidFrom` (facts, edges) when the source has one, and
+  SHOULD set the provenance pair per §10.
 
 ### Embeddings & engine-agnostic representation
 
@@ -299,6 +313,11 @@ Format `1.2.0` changes no bytes on the wire. It turns into a **reader requiremen
 - **`ext:all-kinds` capability.** A 1.2 writer that preserves foreign fields on every kind
   lists `ext:all-kinds` in `capabilities`, next to `ext`. Its absence means episode-only
   `ext`, the 1.0 / 1.1 behaviour. Readers MUST accept both.
+- **Typed provenance** ([RFC-0003](rfcs/0003-provenance-typing.md)). The optional
+  `claimClass`, `assertedBy` and `mergedFrom` fields on `episode`, `fact`, `edge` and
+  `entity` (§2), native in the 1.2 schemas (`Schemas/*.schema.json`, `$defs/claimClass`,
+  `$defs/principal`). A 1.1 reader carries them on episodes through `ext` and drops them
+  elsewhere; a 1.2 reader decodes them everywhere.
 
 Every 1.0 and 1.1 bundle is a valid 1.2 bundle. A 1.1 reader keeps dropping foreign fields on
 non-episode kinds (its documented behaviour); a 1.2 reader preserves them. The cross-SDK
@@ -415,7 +434,9 @@ The **Memory Evidence Pack** is an exportable, procurement-grade subset — prov
 (`audit/tombstones.jsonl`, each tombstone carrying the ids of every derived artifact
 removed as of a timestamp) — formatted for IT/compliance and SIEM ingestion. This is
 what converts "governed memory" from a claim into a buyable artifact under the EU AI
-Act. Produced by `BundleExporter.exportEvidencePack(_:to:)` in this SDK.
+Act. Produced by `BundleExporter.exportEvidencePack(_:to:)` in this SDK. Provenance rows
+SHOULD carry `claimClass` and `assertedBy` (RFC-0003) so a reviewer can partition a person's
+memory into asserted / observed / inferred and see which models produced the inferences.
 
 ---
 
@@ -445,7 +466,7 @@ Act. Produced by `BundleExporter.exportEvidencePack(_:to:)` in this SDK.
 | Level | Requirement | What it proves |
 |---|---|---|
 | **L0** | Read / Export | Produces a valid, checksum-clean bundle. |
-| **L1** | Import / Merge | Ingests losslessly, idempotently, with bi-temporal merge; foreign fields on every kind round-trip verbatim (format 1.2, §3.2). |
+| **L1** | Import / Merge | Ingests losslessly, idempotently, with bi-temporal merge; foreign fields on every kind and the provenance fields `claimClass` / `assertedBy` / `mergedFrom` round-trip verbatim (format 1.2, §3.2). |
 | **L2** | Deletion propagation | Honors tombstones across all derived artifacts; passes the §5 probe. **Badge requires L2.** |
 | **L3** | Governed | Full audit trail, Evidence Pack export, signed tombstones. |
 
@@ -506,11 +527,13 @@ let episodes = try Mem0Adapter.parseEpisodes(data)   // ships in this reference 
 | `procedure` | — | custom instructions | — | — |
 | `secretRef` | — | — | — | — |
 | provenance | `user_id`/`agent_id`/`run_id`/`role` → actors + `metadata` | author/source | source file | sender/role |
+| `claimClass` / `assertedBy` (RFC-0003) | `inferred` / `agent:mem0` | turns: `observed` / `user:owner` or `agent:chatgpt`; saved memories: `asserted` / `agent:chatgpt` | `asserted` / `agent:claude` | — |
 
 Kinds a source lacks are simply absent; kinds a source has that the standard lacks ride
 in via `ext`/passthrough. New adapters (ChatGPT export, Claude memory files, Letta) plug
-in the same way — map what's modeled, preserve the rest. This is what lets the standard
-grow *outward* across vendors instead of forcing a lossy common subset.
+in the same way — map what's modeled, preserve the rest. The memory-transfer text adapter
+maps to `imported` / `agent:<source>`, the assistant that produced the export. This is what
+lets the standard grow *outward* across vendors instead of forcing a lossy common subset.
 
 ---
 

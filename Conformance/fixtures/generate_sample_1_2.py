@@ -8,11 +8,16 @@ episodes parsed with ``now = 1700000000`` and three ``context`` records — plus
 most other kinds, each carrying **foreign fields** so RFC-0002's ``ext`` carriage is
 exercised on every kind, id-less ones included:
 
-* an episode with a nested foreign object (the 1.0 ``ext`` path, unchanged);
+* an episode with a nested foreign object (the 1.0 ``ext`` path, unchanged); every episode
+  carries the adapter's provenance pair, ``claimClass: imported`` / ``assertedBy: agent:chatgpt``
+  (RFC-0003 §4);
 * a context carrying ``visibility`` (the shape RFC-0001 will give it);
 * two entities (one with a foreign object), an edge and two facts (one each with foreign
   fields), a fact link, an episode link, two preferences and a category — the id-less
-  kinds are keyed by the SHA-256 of their canonical native line.
+  kinds are keyed by the SHA-256 of their canonical native line;
+* typed provenance (RFC-0003) on the graph: an ``asserted`` entity with a ``user:`` principal,
+  an ``inferred`` edge and fact from a ``model:`` principal, and a ``merged`` fact whose
+  ``mergedFrom`` names what it consolidated.
 
 The manifest declares ``ext:all-kinds`` and ``format`` 1.2.0; ``createdAt`` is the
 generation time and is not asserted by tests. Both reference SDKs must validate the bundle,
@@ -125,7 +130,8 @@ def build_store() -> FixtureStore:
     _with_ext(store, "context", store.contexts["ctx_comms"], '{"visibility":"team"}')
 
     alice = PortableEntity(id="ent_alice", entity_type="person", canonical_name="Alice", aliases=["Al"],
-                           summary="The user.", sensitivity="low", updated_at=FIXED_NOW)
+                           summary="The user.", sensitivity="low", updated_at=FIXED_NOW,
+                           claim_class="asserted", asserted_by="user:alice@example.com")
     macpaw = PortableEntity(id="ent_macpaw", entity_type="organization", canonical_name="MacPaw", aliases=[],
                             summary="Where Alice works.", sensitivity="low", updated_at=FIXED_NOW)
     store.import_entity(alice)
@@ -134,16 +140,17 @@ def build_store() -> FixtureStore:
 
     edge = PortableEdge(id="edge_alice_macpaw", src_entity_id="ent_alice", dst_entity_id="ent_macpaw",
                         edge_type="works_at", t_valid_from=FIXED_NOW, ingestion_time=FIXED_NOW, confidence=0.9,
-                        evidence_episode_ids=[ep0])
+                        evidence_episode_ids=[ep0], claim_class="inferred", asserted_by="model:example-llm@2026-01")
     store.import_edge(edge)
     _with_ext(store, "edge", edge, '{"x-weight":0.25}')
 
     fact1 = PortableFact(id="fact_1", episode_id=ep0, subject="Alice", predicate="works_at", obj="MacPaw",
                          text="Alice works at MacPaw.", t_valid_from=FIXED_NOW, confidence=0.8, importance=0.5,
-                         created_at=FIXED_NOW)
+                         created_at=FIXED_NOW, claim_class="inferred", asserted_by="model:example-llm@2026-01")
     fact2 = PortableFact(id="fact_2", episode_id=ep1, subject="Alice", predicate="prefers", obj="short answers",
                          text="Alice prefers short answers.", t_valid_from=FIXED_NOW, confidence=0.7, importance=0.4,
-                         created_at=FIXED_NOW)
+                         created_at=FIXED_NOW, claim_class="merged", asserted_by="system:reconciler",
+                         merged_from=["fact_0a", "fact_0b"])
     store.import_fact(fact1)
     store.import_fact(fact2)
     _with_ext(store, "fact", fact1, '{"x-rank":3,"x-source":"crm"}')
