@@ -1,0 +1,34 @@
+name: DCO
+
+# Every commit in a pull request must carry a Developer Certificate of Origin sign-off
+# (`git commit -s`), as CONTRIBUTING.md requires. Plain git, no third-party action.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  dco:
+    name: Signed-off-by on every commit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check the sign-off line
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          status=0
+          for commit in $(git rev-list --no-merges "$BASE..$HEAD"); do
+            if git log -1 --format=%B "$commit" | grep -qE '^Signed-off-by: .+ <.+@.+>$'; then
+              echo "ok      $commit"
+            else
+              echo "::error::commit $commit has no 'Signed-off-by:' line — amend it with 'git commit -s'"
+              status=1
+            fi
+          done
+          exit $status
