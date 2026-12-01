@@ -2,9 +2,10 @@
 
 Software that reads or writes `.mem` bundles. *Conformance* is the level claimed against
 [`Conformance/README.md`](Conformance/README.md) (L0 valid bundle · L1 lossless import/merge ·
-L2 deletion propagation · L3 governed); *verified* says who ran the reference validator and
-importer on the output, and when. Add yours by pull request: link the code, the fixture it
-reproduces, and the validator output. This file is identical in both reference-SDK repositories.
+L2 deletion propagation · L3 governed) and how it was shown: the reference test suite, or who
+ran the reference validator and importer on the output, and when. Add yours by pull request:
+link the code, the fixture it reproduces, and the validator output. This file is identical in
+both reference-SDK repositories.
 
 ## Reference implementations (MacPaw)
 
