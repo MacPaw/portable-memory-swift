@@ -20,14 +20,19 @@ jobs:
       - name: Check the sign-off line
         shell: bash
         env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           # Both ends of the range must be present locally, or the walk below comes back
-          # empty and the job would pass without checking anything.
-          git fetch --no-tags --quiet origin "$BASE" "$HEAD" \
-            || { echo "::error::could not fetch $BASE or $HEAD from origin"; exit 1; }
+          # empty and the job would pass without checking anything. The head comes in
+          # through the pull-request ref, which the base repository serves for forks too.
+          git fetch --no-tags --quiet origin "refs/heads/$BASE_REF" "refs/pull/$PR_NUMBER/head" \
+            || { echo "::error::could not fetch $BASE_REF or pull/$PR_NUMBER/head from origin"; exit 1; }
+          git cat-file -e "$BASE^{commit}" && git cat-file -e "$HEAD^{commit}" \
+            || { echo "::error::base $BASE or head $HEAD is missing after the fetch"; exit 1; }
           commits=$(git rev-list --no-merges "$BASE..$HEAD") \
             || { echo "::error::git rev-list failed for $BASE..$HEAD"; exit 1; }
           if [ -z "$commits" ]; then
