@@ -6,16 +6,18 @@ How to claim a Portable Memory conformance level, and how to check a bundle.
 
 | Level | Requirement | How to demonstrate |
 |---|---|---|
-| **L0** | Read / Export | `BundleValidator().validate(bundle:)` returns `ok` on your exported bundle. |
-| **L1** | Import / Merge | Export → import into a fresh store reproduces counts/content; a second import is a no-op (idempotent). |
+| **L0** | Read / Export | `BundleValidator().validate(bundle=...)` returns `ok` on your exported bundle. |
+| **L1** | Import / Merge | Export → import into a fresh store reproduces counts/content; a second import is a no-op (idempotent); foreign fields on every kind round-trip verbatim (format 1.2). |
 | **L2** | **Deletion propagation** (badge) | Delete an item, then prove it is unreachable via **every** route your engine supports + a tombstone was written (the probe below). |
 | **L3** | Governed | Full audit trail + Evidence Pack export + signed tombstones. |
 
 ## Validate a bundle (L0)
 
-```swift
-let result = BundleValidator().validate(bundle: URL(fileURLWithPath: "path/to/bundle.mem"))
-precondition(result.ok, result.issues.joined(separator: "\n"))
+```python
+from portable_memory import BundleValidator
+
+result = BundleValidator().validate(bundle="path/to/bundle.mem")
+assert result.ok, "\n".join(result.issues)
 ```
 
 The validator checks: the manifest parses, every listed file matches its `sha256` and
@@ -24,7 +26,7 @@ decodes. Unknown (vendor) kinds are intentionally opaque and pass through.
 
 Language-neutral validation: the `Schemas/` JSON Schemas cover `manifest.json`, every
 `items/<kind>.jsonl` record kind, and the `audit/` records (`tombstone`, `log`), so a
-non-Swift implementer can validate a bundle without the SDK. Unknown (vendor) kinds have
+non-Python implementer can validate a bundle without the SDK. Unknown (vendor) kinds have
 no schema by design — they are opaque passthrough.
 
 ## The deletion-propagation probe (L2 — the gate)
@@ -44,11 +46,10 @@ A conformant `delete` reaches every artifact derived from the content; a conform
 stale rows can never resurrect deleted content.
 
 The reference SDK demonstrates the offline, bundle-level part of this probe in
-`Tests/PortableMemoryTests` — `testTombstoneFirstNoResurrection` and
-`testTombstoneNonEpisodeKindsNotResurrected`: tombstones are applied before additions,
-so a stale bundle re-import can never resurrect a deleted item of **any** kind. The
-live, all-routes assertion (dense / lexical / graph / cache / replica) is completed by
-an adopter against its own retrieval stack.
+`tests/` — the tombstone-first / no-resurrection cases: tombstones are applied before
+additions, so a stale bundle re-import can never resurrect a deleted item of **any**
+kind. The live, all-routes assertion (dense / lexical / graph / cache / replica) is
+completed by an adopter against its own retrieval stack.
 
 ## Fixtures
 
@@ -68,6 +69,14 @@ scoped `context` records exercise the `scopes` union. Both SDKs validate it — 
 the digest the other SDK wrote — import it, and re-export byte-identical streams and
 `CHECKSUMS`. `fixtures/sample.mem/` stays at format 1.0 as the backward-compatibility
 fixture. Regenerate with `fixtures/generate_sample_1_1.py`.
+
+`fixtures/sample-1.2.mem/` is the **format 1.2** bundle (RFC-0002): the 1.1 content plus an
+episode, a context, two entities, an edge, two facts, a fact link, an episode link, two
+preferences and a category, most carrying **foreign fields** — nested objects, floats and
+strings — so `ext` carriage is exercised on every kind, the id-less ones keyed by the SHA-256
+of their canonical native line. Both SDKs validate it, import it keeping every sidecar, and
+re-export byte-identical streams and `CHECKSUMS`; the manifest declares `ext:all-kinds`.
+
 
 ## Vectors
 

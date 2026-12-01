@@ -5,7 +5,9 @@ import Foundation
 // For a `.mem` bundle to be a LOSSLESS container for any vendor's memory, two things
 // another system put in a bundle must survive a round-trip verbatim even though this
 // engine doesn't model them:
-//   • unknown FIELDS on an episode — captured into `ext` and re-merged on export;
+//   • unknown FIELDS on any native record — captured into `ext` on import and re-merged
+//     onto the native JSON on export (format 1.2 generalizes to every kind what 1.0 did
+//     for episodes, RFC-0002);
 //   • unknown KINDS (`items/<vendorKind>.jsonl`) — stored raw and re-emitted with each
 //     record's bytes preserved (JSONL framing normalized to a single trailing `\n`).
 
@@ -104,4 +106,62 @@ public enum Interop {
         guard let merged = try? MemCodec.encoder.encode(obj) else { return nativeJSON }
         return merged
     }
+
+    // MARK: - Every kind (format 1.2, RFC-0002)
+
+    /// The native JSON keys of one decoded record: the keys its canonical encoding emits.
+    /// Exact for conformant lines — spec §1.1 forbids emitting `null` for an absent optional
+    /// field, so every native key present on the line is present again after re-encoding —
+    /// which is the domain cross-implementation byte-identity is defined over. (The Python
+    /// SDK reads the same set off its dataclass fields.)
+    public static func nativeKeys<T: Encodable>(of record: T) -> Set<String> {
+        guard let data = try? MemCodec.encoder.encode(record),
+              let obj = try? MemCodec.decoder.decode([String: JSONValue].self, from: data) else { return [] }
+        return Set(obj.keys)
+    }
+
+    /// From one raw JSONL line and the record decoded from it, the canonical JSON of any
+    /// foreign (non-native) keys — the `ext` to persist so it round-trips. nil when the line
+    /// carries native keys only.
+    public static func extractExt<T: Encodable>(line: Data, record: T) -> String? {
+        guard let obj = try? MemCodec.decoder.decode([String: JSONValue].self, from: line) else { return nil }
+        let known = nativeKeys(of: record)
+        let extra = obj.filter { !known.contains($0.key) }
+        guard !extra.isEmpty, let data = try? MemCodec.encoder.encode(extra) else { return nil }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    /// Merge persisted `ext` keys back into any record's native JSON on export, without
+    /// overriding a native key; unchanged bytes when there is nothing to merge.
+    public static func mergeExt(nativeJSON: Data, extJSON: String?) -> Data {
+        mergeEpisodeExt(nativeJSON: nativeJSON, extJSON: extJSON)
+    }
+
+    /// The sidecar key that identifies `record` in `exportExt(kind:)` / `importExt`
+    /// (RFC-0002 §3.2): its `id` when the kind has one, otherwise the lowercase-hex SHA-256
+    /// of `nativeLine` — the record's canonical native JSON, no trailing newline. The
+    /// id-less kinds are `factLink`, `episodeLink`, `preference` and `category`.
+    /// Byte-identical to the Python SDK's `portable_memory.ext_key`.
+    public static func extKey<T>(_ record: T, nativeLine: String) -> String {
+        if let identified = record as? PortableIdentified, !identified.id.isEmpty { return identified.id }
+        return Hashing.sha256Hex(nativeLine)
+    }
 }
+
+/// A portable record kind that carries its own `id` (every kind except `factLink`,
+/// `episodeLink`, `preference` and `category`).
+public protocol PortableIdentified {
+    var id: String { get }
+}
+
+extension PortableEpisode: PortableIdentified {}
+extension PortableEntity: PortableIdentified {}
+extension PortableEdge: PortableIdentified {}
+extension PortableFact: PortableIdentified {}
+extension PortableResource: PortableIdentified {}
+extension PortableChunk: PortableIdentified {}
+extension PortableCore: PortableIdentified {}
+extension PortableProcedure: PortableIdentified {}
+extension PortableContext: PortableIdentified {}
+extension PortableCommunity: PortableIdentified {}
+extension PortableSecretRef: PortableIdentified {}

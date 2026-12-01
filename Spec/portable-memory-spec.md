@@ -1,7 +1,7 @@
-# Portable Memory — Specification v1.1
+# Portable Memory — Specification v1.2
 
 > An open, vendor-neutral format for AI memory portability — proposed and stewarded in the open by MacPaw.
-> Status: **v1.1** (format `1.1.0`; 1.0 bundles remain valid). Reference SDKs: Swift (github.com/MacPaw/portable-memory-swift) and Python (github.com/MacPaw/portable-memory).
+> Status: **v1.2** (format `1.2.0`; 1.0 and 1.1 bundles remain valid). Reference SDKs: Swift (github.com/MacPaw/portable-memory-swift) and Python (github.com/MacPaw/portable-memory).
 > Paper: [Memory Belongs to the User: Portable Memory, an Open Standard Proposal for Cross-Vendor AI Memory](https://research.macpaw.com/publications/portable-memory) (MacPaw Research, 2026).
 
 **Goal.** Define an open, vendor-neutral format and protocol for carrying AI memory
@@ -249,7 +249,7 @@ source says otherwise.
   "embeddingModel": "bge-m3",
   "embeddingDim": 1024,
   "embeddingsIncluded": false,     // false ⇒ receiver re-embeds from source text
-  "capabilities": ["bitemporal", "tombstones", "redaction", "evidence-pack"],
+  "capabilities": ["bitemporal", "tombstones", "redaction", "evidence-pack", "ext", "ext:all-kinds"],
   "counts": { "episode": 128, "edge": 64, "tombstone": 3 },
   "files": [ { "path": "items/episode.jsonl", "sha256": "…", "bytes": 40213 } ],
   "bundleDigest": "…"              // sha256 of the CHECKSUMS file — one hash for the whole archive
@@ -282,6 +282,27 @@ emit them; a reader MUST accept their absence (every 1.0 bundle is a valid 1.1 b
   on-disk `CHECKSUMS` and report a mismatch as an integrity failure. It complements —
   not replaces — the optional manifest signature (§1.3), which is what makes the hash
   *authentic* rather than merely *consistent*.
+
+### 3.2 Format 1.2 additions (normative)
+
+Format `1.2.0` changes no bytes on the wire. It turns into a **reader requirement** what
+1.0 and 1.1 specified for episodes only ([RFC-0002](rfcs/0002-ext-for-all-kinds.md)):
+
+- **`ext` on every kind.** On import a reader MUST, for every native kind, split each record
+  line into the fields it decodes and the foreign remainder, and hand the remainder to the
+  host keyed by record identity; on export it MUST merge the remainder back onto the native
+  JSON before canonicalization. A foreign key never overrides a native key.
+- **Record identity for the sidecar.** The record `id` for kinds that have one. For the
+  id-less kinds (`factLink`, `episodeLink`, `preference`, `category`) it is the lowercase-hex
+  SHA-256 of the record's canonical *native* line (§1.1, without the trailing `\n`) — stable
+  across implementations because the canonical form is.
+- **`ext:all-kinds` capability.** A 1.2 writer that preserves foreign fields on every kind
+  lists `ext:all-kinds` in `capabilities`, next to `ext`. Its absence means episode-only
+  `ext`, the 1.0 / 1.1 behaviour. Readers MUST accept both.
+
+Every 1.0 and 1.1 bundle is a valid 1.2 bundle. A 1.1 reader keeps dropping foreign fields on
+non-episode kinds (its documented behaviour); a 1.2 reader preserves them. The cross-SDK
+fixture `Conformance/fixtures/sample-1.2.mem` carries a foreign field on every kind.
 
 ---
 
@@ -424,7 +445,7 @@ Act. Produced by `BundleExporter.exportEvidencePack(_:to:)` in this SDK.
 | Level | Requirement | What it proves |
 |---|---|---|
 | **L0** | Read / Export | Produces a valid, checksum-clean bundle. |
-| **L1** | Import / Merge | Ingests losslessly, idempotently, with bi-temporal merge. |
+| **L1** | Import / Merge | Ingests losslessly, idempotently, with bi-temporal merge; foreign fields on every kind round-trip verbatim (format 1.2, §3.2). |
 | **L2** | Deletion propagation | Honors tombstones across all derived artifacts; passes the §5 probe. **Badge requires L2.** |
 | **L3** | Governed | Full audit trail, Evidence Pack export, signed tombstones. |
 
@@ -442,11 +463,13 @@ tombstones* is a real, testable feature — not an aspiration.
 
 - **Format history** — `1.0.0` (2026-06): initial release. `1.1.0` (2026-09): adds the
   optional manifest fields `specURL`, `coverage`, `scopes`, `bundleDigest` (§3.1). A
-  minor bump: 1.0 readers ignore the new fields; 1.1 readers accept their absence.
+  minor bump: 1.0 readers ignore the new fields; 1.1 readers accept their absence. `1.2.0`
+  (2026-12): generalizes `ext` to every record kind and adds the `ext:all-kinds` capability
+  (§3.2, RFC-0002). No wire change; a minor bump because it adds a normative reader requirement.
 - `format` is semver in the manifest. `capabilities[]` declares features (e.g.
   `bitemporal`, `tombstones`, `redaction`, `evidence-pack`, `embeddings:<model>`).
 - Importers negotiate by capability and **preserve unknown kinds verbatim** and
-  **foreign fields on the episode record (via `ext`)** on round-trip, so a newer or
+  **foreign fields on every native record (via `ext`, §3.2)** on round-trip, so a newer or
   other-vendor bundle never loses data in this reader (§10).
 
 ---
@@ -457,12 +480,12 @@ The format is a **superset container**: it absorbs another provider's memory and
 carries whatever it doesn't natively model, so a memory can move *into* the standard
 and back out without loss. Two mechanisms make this concrete:
 
-- **`ext` (foreign fields).** On import, any key on an `episode` record that is not in
-  the native schema is captured and re-emitted on export. Nothing a vendor attached to
-  a memory is dropped. *Scope note:* `ext` is specified for `episode` records only; the
-  reference readers decode the known fields of other kinds and drop the rest. Extending
-  `ext` to every kind is accepted in [RFC-0002](rfcs/0002-ext-for-all-kinds.md) (2026-12-02;
-  target format 1.2).
+- **`ext` (foreign fields).** On import, any key on a native record that is not in its
+  kind's schema is captured — keyed by the record's identity (§3.2) — and re-emitted on
+  export, never overriding a native key. Nothing a vendor attached to a memory is dropped.
+  Formats 1.0 and 1.1 specified this for `episode` records only; format 1.2 extends it to
+  every kind ([RFC-0002](rfcs/0002-ext-for-all-kinds.md), implemented in both reference
+  SDKs) and declares it with the `ext:all-kinds` capability.
 - **Passthrough (foreign kinds).** An `items/<vendorKind>.jsonl` whose kind this engine
   doesn't recognize is stored raw and re-emitted byte-for-byte.
 

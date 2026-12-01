@@ -15,13 +15,29 @@ independent of the on-disk **format** version (`format` in the manifest).
   capability; five claim classes, singular `assertedBy` (no `approvedBy`), `claimClass` on
   episodes alongside `sourceType`, `model:<name>@<version>` as a SHOULD; a claim's age is read
   from the existing bi-temporal fields, and adapters MUST carry the source's evidence time.
-  RFC-0001's recommended principal types gain `model` and `system`. Implementation (both SDKs,
-  a `sample-1.2.mem` fixture) is still to come; the on-disk format stays 1.1.0 until then.
+  RFC-0001's recommended principal types gain `model` and `system`. RFC-0002 ships in this
+  release (format 1.2.0, see *Added*); RFC-0003 follows in the next.
 - Spec §2 and §10 pointers updated from "proposed" to "accepted" for RFC-0003 and RFC-0002.
   The `Spec/` tree stays byte-identical to the Python repo's.
+- Specification **v1.2**: §3.2 *Format 1.2 additions*, §8 (L1 wording), §9 *format history*, §10
+  `ext` for every kind; RFC-0002 status → Implemented.
 
 ### Added
 
+- **Format 1.2.0 — `ext` on every record kind** ([RFC-0002](Spec/rfcs/0002-ext-for-all-kinds.md),
+  MacPaw/portable-memory#13). The importer hands the foreign remainder of every native record to
+  the host through the new seam pair `exportExt(kind:)` / `importExt(kind:key:ext:)` — episodes
+  keep `importEpisode(_:ext:)`, and the defaults delegate to the 1.0 episode pair — and the
+  exporter merges it back without overriding native keys, ordering rows by their native line.
+  Id-less kinds (`factLink`, `episodeLink`, `preference`, `category`) are keyed by the SHA-256 of
+  their canonical native line (`Interop.extKey`; `PortableIdentified` marks the kinds with an
+  id). Manifests declare `ext:all-kinds`; `format` is now `1.2.0`; every 1.0/1.1 bundle remains
+  valid. New helpers: `Interop.extractExt`, `mergeExt`, `extKey`, `nativeKeys(of:)`.
+- **`Conformance/fixtures/sample-1.2.mem`** — the format-1.2 cross-SDK fixture written by the
+  Python SDK: the 1.1 content plus an episode, a context, two entities, an edge, two facts, a
+  fact link, an episode link, two preferences and a category, most carrying foreign fields.
+  The Swift suite validates it, imports it keeping every sidecar, and re-exports it
+  byte-identically (`ExtAllKindsTests`).
 - README: the `mem` command line from the Python SDK can also be installed with Homebrew
   (`brew install macpaw/taps/portable-memory`, from
   [MacPaw's Homebrew tap](https://github.com/MacPaw/homebrew-taps)).

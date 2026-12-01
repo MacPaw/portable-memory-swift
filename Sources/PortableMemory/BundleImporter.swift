@@ -19,7 +19,7 @@ public enum MemImportError: Error, CustomStringConvertible {
 
 /// Reads a `.mem` bundle into any `PortableMemoryStore` (spec §4). Idempotent and
 /// merge-by-id; tombstones applied FIRST (no resurrection); integrity verified before
-/// any write; foreign fields (`ext`) and foreign kinds preserved; the host re-derives
+/// any write; foreign fields (`ext`, on every kind) and foreign kinds preserved; the host re-derives
 /// its own artifacts in `finalizeImport`.
 public struct BundleImporter: Sendable {
     public init() {}
@@ -72,56 +72,48 @@ public struct BundleImporter: Sendable {
             return true
         }
 
-        // 3. Merge items by id, dependency order.
-        for c in try readJSONL(dir, "items/context.jsonl", PortableContext.self) {
-            if gone(c.id) { continue }; try await store.importContext(c); bump(.context)
-        }
-        // category (keyed by name) and preference (keyed by key) carry no id and are not
-        // id-targetable by a tombstone, so they merge unconditionally.
-        for c in try readJSONL(dir, "items/category.jsonl", PortableCategory.self) { try await store.importCategory(c); bump(.category) }
-        for p in try readJSONL(dir, "items/preference.jsonl", PortablePreference.self) { try await store.importPreference(p); bump(.preference) }
-        for c in try readJSONL(dir, "items/core.jsonl", PortableCore.self) {
-            if gone(c.id) { continue }; try await store.importCoreBlock(c); bump(.core)
-        }
-        for e in try readJSONL(dir, "items/entity.jsonl", PortableEntity.self) {
-            if gone(e.id) { continue }; try await store.importEntity(e); bump(.entity)
+        // 3. Merge items by id, dependency order. Every native kind is read as
+        //    (raw line, record): the decoder drops keys it does not model, so the foreign
+        //    remainder is pulled from the raw line and handed to the host as `ext`, keyed
+        //    by record identity (RFC-0002; spec §10).
+        func merge<T: Codable>(_ kind: MemKind, _ type: T.Type, _ relPath: String,
+                               refused: (T) -> Bool, write: (T) async throws -> Void) async throws {
+            for (line, rec) in try readRecords(dir, relPath, type) {
+                if refused(rec) { continue }
+                try await write(rec)
+                if let ext = Interop.extractExt(line: line, record: rec) {
+                    try await store.importExt(kind: kind, key: Interop.extKey(rec, nativeLine: try MemCodec.line(rec)), ext: ext)
+                }
+                bump(kind)
+            }
         }
 
+        try await merge(.context, PortableContext.self, "items/context.jsonl", refused: { gone($0.id) }) { try await store.importContext($0) }
+        // category (keyed by name) and preference (keyed by key) carry no id and are not
+        // id-targetable by a tombstone, so they merge unconditionally.
+        try await merge(.category, PortableCategory.self, "items/category.jsonl", refused: { _ in false }) { try await store.importCategory($0) }
+        try await merge(.preference, PortablePreference.self, "items/preference.jsonl", refused: { _ in false }) { try await store.importPreference($0) }
+        try await merge(.core, PortableCore.self, "items/core.jsonl", refused: { gone($0.id) }) { try await store.importCoreBlock($0) }
+        try await merge(.entity, PortableEntity.self, "items/entity.jsonl", refused: { gone($0.id) }) { try await store.importEntity($0) }
+
         var importedEpisodeIDs: [String] = []
-        for (lineData, e) in try readEpisodes(dir, "items/episode.jsonl") {
+        for (lineData, e) in try readRecords(dir, "items/episode.jsonl", PortableEpisode.self) {
             if gone(e.id) { continue }
+            // Episodes keep their 1.0 seam: the foreign remainder travels with the record.
             try await store.importEpisode(e, ext: Interop.extractEpisodeExt(line: lineData))
             importedEpisodeIDs.append(e.id); bump(.episode)
         }
-        for r in try readJSONL(dir, "items/resource.jsonl", PortableResource.self) {
-            if gone(r.id) { continue }; try await store.importResource(r); bump(.resource)
-        }
-        for c in try readJSONL(dir, "items/chunk.jsonl", PortableChunk.self) {
-            if gone(c.id, c.resourceID) { continue }; try await store.importChunk(c); bump(.chunk)
-        }
-        for e in try readJSONL(dir, "items/edge.jsonl", PortableEdge.self) {
-            if gone(e.id, e.srcEntityID, e.dstEntityID) { continue }; try await store.importEdge(e); bump(.edge)
-        }
-        for f in try readJSONL(dir, "items/fact.jsonl", PortableFact.self) {
-            if gone(f.id, f.episodeID) { continue }; try await store.importFact(f); bump(.fact)
-        }
-        for l in try readJSONL(dir, "items/factLink.jsonl", PortableFactLink.self) {
-            if gone(l.srcFactID, l.dstFactID) { continue }; try await store.importFactLink(l); bump(.factLink)
-        }
-        for l in try readJSONL(dir, "items/episodeLink.jsonl", PortableEpisodeLink.self) {
-            if gone(l.srcEpisodeID, l.dstEpisodeID) { continue }; try await store.importEpisodeLink(l); bump(.episodeLink)
-        }
-        for p in try readJSONL(dir, "items/procedure.jsonl", PortableProcedure.self) {
-            if gone(p.id) { continue }; try await store.importProcedure(p); bump(.procedure)
-        }
-        for c in try readJSONL(dir, "items/community.jsonl", PortableCommunity.self) {
-            if gone(c.id) { continue }; try await store.importCommunity(c); bump(.community)
-        }
-        let refs = try readJSONL(dir, "items/secretRef.jsonl", PortableSecretRef.self)
+        try await merge(.resource, PortableResource.self, "items/resource.jsonl", refused: { gone($0.id) }) { try await store.importResource($0) }
+        try await merge(.chunk, PortableChunk.self, "items/chunk.jsonl", refused: { gone($0.id, $0.resourceID) }) { try await store.importChunk($0) }
+        try await merge(.edge, PortableEdge.self, "items/edge.jsonl", refused: { gone($0.id, $0.srcEntityID, $0.dstEntityID) }) { try await store.importEdge($0) }
+        try await merge(.fact, PortableFact.self, "items/fact.jsonl", refused: { gone($0.id, $0.episodeID) }) { try await store.importFact($0) }
+        try await merge(.factLink, PortableFactLink.self, "items/factLink.jsonl", refused: { gone($0.srcFactID, $0.dstFactID) }) { try await store.importFactLink($0) }
+        try await merge(.episodeLink, PortableEpisodeLink.self, "items/episodeLink.jsonl", refused: { gone($0.srcEpisodeID, $0.dstEpisodeID) }) { try await store.importEpisodeLink($0) }
+        try await merge(.procedure, PortableProcedure.self, "items/procedure.jsonl", refused: { gone($0.id) }) { try await store.importProcedure($0) }
+        try await merge(.community, PortableCommunity.self, "items/community.jsonl", refused: { gone($0.id) }) { try await store.importCommunity($0) }
         var restoredRefs = 0
-        for r in refs {
-            if gone(r.id) { continue }
-            try await store.importSecretRef(r); bump(.secretRef); restoredRefs += 1
+        try await merge(.secretRef, PortableSecretRef.self, "items/secretRef.jsonl", refused: { gone($0.id) }) {
+            try await store.importSecretRef($0); restoredRefs += 1
         }
         if restoredRefs > 0 {
             report.warnings.append(
@@ -194,14 +186,17 @@ public struct BundleImporter: Sendable {
         }
     }
 
-    private func readEpisodes(_ dir: URL, _ relPath: String) throws -> [(line: Data, episode: PortableEpisode)] {
+    /// Read a native kind's JSONL as (raw line bytes, decoded record) pairs. The raw bytes are
+    /// kept so foreign fields can be extracted into `ext` after decoding (the decoder drops
+    /// any key not on the record type). Missing file → empty, like the Python reader.
+    private func readRecords<T: Decodable>(_ dir: URL, _ relPath: String, _ type: T.Type) throws -> [(line: Data, record: T)] {
         let url = dir.appendingPathComponent(relPath)
         guard let data = try? Data(contentsOf: url) else { return [] }
-        var out: [(Data, PortableEpisode)] = []
+        var out: [(Data, T)] = []
         for line in String(decoding: data, as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: true) {
             let s = line.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !s.isEmpty, let d = s.data(using: .utf8) else { continue }
-            out.append((d, try MemCodec.decoder.decode(PortableEpisode.self, from: d)))
+            out.append((d, try MemCodec.decoder.decode(T.self, from: d)))
         }
         return out
     }

@@ -52,7 +52,7 @@ final class ManifestV11Tests: XCTestCase {
         for e in try sampleEpisodes() { await store.seedEpisode(e) }
         let dir = tmp("fields")
         let m = try await BundleExporter().export(store, to: dir)
-        XCTAssertEqual(m.format, "1.1.0"); XCTAssertEqual(MemFormat.version, "1.1.0")
+        XCTAssertEqual(m.format, "1.2.0"); XCTAssertEqual(MemFormat.version, "1.2.0")
         XCTAssertEqual(m.specURL, MemFormat.specURL)
         // coverage = earliest/latest eventTime: undated entries take `now`; the latest dated entry is [2026-03-01].
         XCTAssertEqual(m.coverage?.from, fixed)
@@ -63,7 +63,7 @@ final class ManifestV11Tests: XCTestCase {
         XCTAssertEqual(m.bundleDigest, parityDigest)
 
         let json = try onDisk(dir)
-        XCTAssertEqual(json["format"] as? String, "1.1.0"); XCTAssertEqual(json["specURL"] as? String, MemFormat.specURL)
+        XCTAssertEqual(json["format"] as? String, "1.2.0"); XCTAssertEqual(json["specURL"] as? String, MemFormat.specURL)
         XCTAssertEqual(json["coverage"] as? [String: String], ["from": "2023-11-14T22:13:20Z", "to": "2026-03-01T00:00:00Z"])
         XCTAssertNil(json["scopes"])                                    // absent optional fields are omitted, never null
         XCTAssertEqual(json["bundleDigest"] as? String, m.bundleDigest)

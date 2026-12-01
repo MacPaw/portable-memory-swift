@@ -2,7 +2,7 @@ import Foundation
 
 /// Writes a `.mem` bundle from any `PortableMemoryStore` (spec §1, §4). Streams are
 /// deterministic — episodes ordered by id, all other kinds ordered by their canonical
-/// line bytes, fields sorted — so a bundle is byte-reproducible regardless of the order
+/// native line bytes, fields sorted, foreign fields (`ext`) merged per record — so a bundle is byte-reproducible regardless of the order
 /// the host returns rows in. Every file is checksummed, and embeddings are not inlined
 /// (source text is the portable truth; the receiver re-embeds). Full or `--since`
 /// incremental.
@@ -34,42 +34,42 @@ public struct BundleExporter: Sendable {
         func keep(_ ts: Date) -> Bool { !incremental || cutoff == nil || ts >= cutoff! }
 
         // ── Bulky, append-mostly kinds: --since delta-filtered. Episodes merge `ext`. ──
-        let extMap = try await store.exportEpisodeExt()
+        let extMap = try await store.exportExt(kind: .episode)
         let episodes = try await store.exportEpisodes().filter { keep($0.ingestionTime) }
         counts[MemKind.episode.rawValue] =
             try writeEpisodes(episodes, extMap: extMap, to: "items/episode.jsonl", in: dir, files: &files)
 
         let facts = try await store.exportFacts().filter { keep($0.createdAt) }
-        counts[MemKind.fact.rawValue] = try writeJSONL(facts, "items/fact.jsonl", dir, &files)
+        counts[MemKind.fact.rawValue] = try await writeRecords(store, facts, .fact, dir, &files)
 
         let factLinks = try await store.exportFactLinks().filter { keep($0.createdAt) }
-        counts[MemKind.factLink.rawValue] = try writeJSONL(factLinks, "items/factLink.jsonl", dir, &files)
+        counts[MemKind.factLink.rawValue] = try await writeRecords(store, factLinks, .factLink, dir, &files)
 
         let resources = try await store.exportResources().filter { keep($0.created) }
-        counts[MemKind.resource.rawValue] = try writeJSONL(resources, "items/resource.jsonl", dir, &files)
+        counts[MemKind.resource.rawValue] = try await writeRecords(store, resources, .resource, dir, &files)
 
         // Chunks have no own cursor; in incremental mode emit only those whose parent
         // resource is in the delta, so a newly-ingested resource's chunks travel with it.
         let allChunks = try await store.exportChunks()
         let deltaResourceIDs = Set(resources.map { $0.id })
         let chunks = incremental ? allChunks.filter { deltaResourceIDs.contains($0.resourceID) } : allChunks
-        counts[MemKind.chunk.rawValue] = try writeJSONL(chunks, "items/chunk.jsonl", dir, &files)
+        counts[MemKind.chunk.rawValue] = try await writeRecords(store, chunks, .chunk, dir, &files)
 
         // ── Structural / graph / profile kinds: ALWAYS emitted in full (even incremental).
         //    Small, no reliable change cursor; skipping them would orphan edges/facts that
         //    reference a new entity, drop links/profile, or miss a supersession that mutates
         //    an OLD edge. Full emission + idempotent merge-by-id keeps imports complete. ──
-        counts[MemKind.entity.rawValue] = try writeJSONL(await store.exportEntities(), "items/entity.jsonl", dir, &files)
-        counts[MemKind.edge.rawValue] = try writeJSONL(await store.exportEdges(), "items/edge.jsonl", dir, &files)
-        counts[MemKind.episodeLink.rawValue] = try writeJSONL(await store.exportEpisodeLinks(), "items/episodeLink.jsonl", dir, &files)
-        counts[MemKind.core.rawValue] = try writeJSONL(await store.exportCoreBlocks(), "items/core.jsonl", dir, &files)
-        counts[MemKind.procedure.rawValue] = try writeJSONL(await store.exportProcedures(), "items/procedure.jsonl", dir, &files)
+        counts[MemKind.entity.rawValue] = try await writeRecords(store, await store.exportEntities(), .entity, dir, &files)
+        counts[MemKind.edge.rawValue] = try await writeRecords(store, await store.exportEdges(), .edge, dir, &files)
+        counts[MemKind.episodeLink.rawValue] = try await writeRecords(store, await store.exportEpisodeLinks(), .episodeLink, dir, &files)
+        counts[MemKind.core.rawValue] = try await writeRecords(store, await store.exportCoreBlocks(), .core, dir, &files)
+        counts[MemKind.procedure.rawValue] = try await writeRecords(store, await store.exportProcedures(), .procedure, dir, &files)
         let contexts = try await store.exportContexts()
-        counts[MemKind.context.rawValue] = try writeJSONL(contexts, "items/context.jsonl", dir, &files)
-        counts[MemKind.community.rawValue] = try writeJSONL(await store.exportCommunities(), "items/community.jsonl", dir, &files)
-        counts[MemKind.category.rawValue] = try writeJSONL(await store.exportCategories(), "items/category.jsonl", dir, &files)
-        counts[MemKind.preference.rawValue] = try writeJSONL(await store.exportPreferences(), "items/preference.jsonl", dir, &files)
-        counts[MemKind.secretRef.rawValue] = try writeJSONL(await store.exportSecretRefs(), "items/secretRef.jsonl", dir, &files)
+        counts[MemKind.context.rawValue] = try await writeRecords(store, contexts, .context, dir, &files)
+        counts[MemKind.community.rawValue] = try await writeRecords(store, await store.exportCommunities(), .community, dir, &files)
+        counts[MemKind.category.rawValue] = try await writeRecords(store, await store.exportCategories(), .category, dir, &files)
+        counts[MemKind.preference.rawValue] = try await writeRecords(store, await store.exportPreferences(), .preference, dir, &files)
+        counts[MemKind.secretRef.rawValue] = try await writeRecords(store, await store.exportSecretRefs(), .secretRef, dir, &files)
 
         // ── Unknown-kind passthrough — re-emit foreign record kinds verbatim (§10). ──
         for kind in try await store.exportPassthroughKinds() where MemKind(rawValue: kind) == nil {
@@ -93,7 +93,7 @@ public struct BundleExporter: Sendable {
         }
 
         let checksums = try writeChecksums(files, in: dir)
-        var capabilities = ["bitemporal", "tombstones", "redaction", "evidence-pack", "ext", "passthrough"]
+        var capabilities = ["bitemporal", "tombstones", "redaction", "evidence-pack", "ext", "ext:all-kinds", "passthrough"]
         if signingKey != nil { capabilities.append("signed") }
         let manifest = makeManifest(
             info: info, level: level, mode: mode, since: cutoff,
@@ -209,6 +209,30 @@ public struct BundleExporter: Sendable {
         try data.write(to: dir.appendingPathComponent(relPath))
         files.append(MemFileEntry(path: relPath, sha256: Hashing.sha256Hex(data), bytes: data.count))
         return episodes.count
+    }
+
+    /// Write a native kind's stream, merging each record's foreign fields (`ext`,
+    /// RFC-0002) back onto its canonical native line. Rows are ordered by their native
+    /// line bytes — deterministic regardless of host order, independent of the foreign
+    /// payload, and byte-identical to the Python SDK's `_write_records`.
+    private func writeRecords<T: Encodable>(_ store: PortableMemoryStore, _ rows: [T], _ kind: MemKind,
+                                            _ dir: URL, _ files: inout [MemFileEntry]) async throws -> Int {
+        guard !rows.isEmpty else { return 0 }
+        let extMap = try await store.exportExt(kind: kind)
+        var pairs: [(native: String, merged: String)] = []
+        pairs.reserveCapacity(rows.count)
+        for row in rows {
+            let native = try MemCodec.line(row)
+            let merged = Interop.mergeExt(nativeJSON: Data(native.utf8),
+                                          extJSON: extMap[Interop.extKey(row, nativeLine: native)])
+            pairs.append((native, String(decoding: merged, as: UTF8.self)))
+        }
+        let lines = pairs.sorted { $0.native < $1.native }.map(\.merged)
+        let data = Data((lines.joined(separator: "\n") + "\n").utf8)
+        let relPath = "items/\(kind.rawValue).jsonl"
+        try data.write(to: dir.appendingPathComponent(relPath))
+        files.append(MemFileEntry(path: relPath, sha256: Hashing.sha256Hex(data), bytes: data.count))
+        return rows.count
     }
 
     private func writeJSONL<T: Encodable>(_ rows: [T], _ relPath: String,

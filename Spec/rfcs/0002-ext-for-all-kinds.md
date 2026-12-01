@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Accepted** 2026-12-02 — comment period closed 2026-10-05 with no objections; resolutions in §6 and on [issue #13](https://github.com/MacPaw/portable-memory/issues/13#issuecomment-7325912745). Implementation pending (format 1.2.0). |
+| **Status** | **Implemented** (format 1.2.0, both reference SDKs; fixture `Conformance/fixtures/sample-1.2.mem`) — accepted 2026-12-02 after the comment period closed 2026-10-05 with no objections; resolutions in §6 and on [issue #13](https://github.com/MacPaw/portable-memory/issues/13#issuecomment-7325912745). |
 | **Discussion** | https://github.com/MacPaw/portable-memory/issues/13 |
 | **Target** | format **1.2.0** (minor); **prerequisite for RFC-0001** |
 | **Author** | MacPaw (Sergii Kryvoblotskyi) · created 2026-09-14 |
@@ -52,7 +52,7 @@ the qualifier. This RFC closes the gap in the format; the wording is corrected a
 
 A record line MAY carry keys outside its kind's schema. Canonical ordering (§1.1) sorts
 them with everything else. Every kind's JSON Schema sets `additionalProperties: true`
-(today `episode` does; the others are checked and aligned in the implementation PR).
+(checked in the implementation: all seventeen schemas already did).
 
 ### 3.2 Reader behavior — `ext` for every kind (normative in 1.2)
 
@@ -63,8 +63,9 @@ native JSON before canonicalization — exactly the `ext` mechanism §10 specifi
 episodes, generalized. A foreign key never overrides a native key.
 
 **Record identity for the sidecar:** the record `id` for kinds that have one; for id-less
-kinds (`factLink`, `episodeLink`, `preference`) the lowercase-hex SHA-256 of the record's
-canonical *native* line — stable across implementations because the canonical form is.
+kinds (`factLink`, `episodeLink`, `preference`, and `category`, which hosts key by name) the
+lowercase-hex SHA-256 of the record's canonical *native* line — stable across implementations
+because the canonical form is.
 
 ### 3.3 Store seam — two generic methods instead of fourteen pairs
 
