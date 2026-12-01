@@ -16,19 +16,34 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 0 # the whole history, so the base..head walk below is complete
       - name: Check the sign-off line
+        shell: bash
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
+          set -euo pipefail
+          # Both ends of the range must be present locally, or the walk below comes back
+          # empty and the job would pass without checking anything.
+          git fetch --no-tags --quiet origin "$BASE" "$HEAD" \
+            || { echo "::error::could not fetch $BASE or $HEAD from origin"; exit 1; }
+          commits=$(git rev-list --no-merges "$BASE..$HEAD") \
+            || { echo "::error::git rev-list failed for $BASE..$HEAD"; exit 1; }
+          if [ -z "$commits" ]; then
+            echo "::notice::no non-merge commits in $BASE..$HEAD; nothing to check"
+            exit 0
+          fi
+          # Accepts the trailer `git commit -s` writes, `Signed-off-by: Name <email>`, in any
+          # key case, with CRLF endings or trailing whitespace; the email needs an `@`.
           status=0
-          for commit in $(git rev-list --no-merges "$BASE..$HEAD"); do
-            if git log -1 --format=%B "$commit" | grep -qE '^Signed-off-by: .+ <.+@.+>$'; then
+          while IFS= read -r commit; do
+            message=$(git log -1 --format=%B "$commit" | tr -d '\r')
+            if grep -qiE '^Signed-off-by: .+ <[^<>[:space:]]+@[^<>[:space:]]+>[[:space:]]*$' <<<"$message"; then
               echo "ok      $commit"
             else
-              echo "::error::commit $commit has no 'Signed-off-by:' line — amend it with 'git commit -s'"
+              echo "::error::commit $commit has no 'Signed-off-by: Name <email>' line — amend it with 'git commit -s'"
               status=1
             fi
-          done
+          done <<<"$commits"
           exit $status
