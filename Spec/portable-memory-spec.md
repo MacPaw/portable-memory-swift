@@ -199,8 +199,9 @@ Vendors **may** add kinds; unknown kinds round-trip verbatim.
 - **Provenance** — edges carry `evidenceEpisodeIDs`; facts carry `episodeID`. Every
   derived assertion ties back to the episodes that justify it. Required for the
   Evidence Pack (§7). *Typed* provenance — how a claim came to be (asserted / observed /
-  inferred / merged / imported), who asserted it, and merge lineage — is proposed for
-  format 1.2 in [RFC-0003](rfcs/0003-provenance-typing.md).
+  inferred / merged / imported), who asserted it, and merge lineage — is accepted for
+  format 1.2 in [RFC-0003](rfcs/0003-provenance-typing.md) (2026-12-02; normative once
+  implemented in both SDKs).
 
 ### Embeddings & engine-agnostic representation
 
@@ -460,8 +461,8 @@ and back out without loss. Two mechanisms make this concrete:
   the native schema is captured and re-emitted on export. Nothing a vendor attached to
   a memory is dropped. *Scope note:* `ext` is specified for `episode` records only; the
   reference readers decode the known fields of other kinds and drop the rest. Extending
-  `ext` to every kind is proposed in [RFC-0002](rfcs/0002-ext-for-all-kinds.md) (target
-  format 1.2).
+  `ext` to every kind is accepted in [RFC-0002](rfcs/0002-ext-for-all-kinds.md) (2026-12-02;
+  target format 1.2).
 - **Passthrough (foreign kinds).** An `items/<vendorKind>.jsonl` whose kind this engine
   doesn't recognize is stored raw and re-emitted byte-for-byte.
 

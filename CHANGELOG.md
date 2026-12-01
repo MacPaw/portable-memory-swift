@@ -6,6 +6,20 @@ independent of the on-disk **format** version (`format` in the manifest).
 
 ## [Unreleased]
 
+### Specification
+
+- **RFC-0002** *`ext` for all kinds* (#13) and **RFC-0003** *Provenance typing* (#14, both in
+  the Python repo) are **accepted** for format 1.2.0 (2026-12-02, lazy consensus after the
+  comment period closed on 2026-10-05). Resolutions recorded in each RFC: canonical-line
+  sidecar keys for id-less kinds, no per-record size cap, an `ext:all-kinds` manifest
+  capability; five claim classes, singular `assertedBy` (no `approvedBy`), `claimClass` on
+  episodes alongside `sourceType`, `model:<name>@<version>` as a SHOULD; a claim's age is read
+  from the existing bi-temporal fields, and adapters MUST carry the source's evidence time.
+  RFC-0001's recommended principal types gain `model` and `system`. Implementation (both SDKs,
+  a `sample-1.2.mem` fixture) is still to come; the on-disk format stays 1.1.0 until then.
+- Spec §2 and §10 pointers updated from "proposed" to "accepted" for RFC-0003 and RFC-0002.
+  The `Spec/` tree stays byte-identical to the Python repo's.
+
 ### Added
 
 - README: the `mem` command line from the Python SDK can also be installed with Homebrew

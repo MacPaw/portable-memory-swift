@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft — open for comment until 2026-10-05 |
+| **Status** | **Accepted** 2026-12-02 — comment period closed 2026-10-05 with no objections; resolutions in §8 and on [issue #14](https://github.com/MacPaw/portable-memory/issues/14#issuecomment-7325913917). Implementation pending (format 1.2.0). |
 | **Discussion** | https://github.com/MacPaw/portable-memory/issues/14 |
 | **Target** | format **1.2.0** (minor, backward-compatible); depends on RFC-0002 for lossless carriage on non-episode kinds |
 | **Author** | MacPaw (Sergii Kryvoblotskyi) · created 2026-09-14 |
@@ -75,6 +75,11 @@ A single principal string in RFC-0001's `<type>:<id>` form naming who made the c
 Opaque; never resolved by the format. For `inferred` records this is the model or agent
 that inferred; for `merged` records the process that merged.
 
+`assertedBy` is singular (§8, Q2). Model principals SHOULD use `model:<name>@<version>` so
+"every inference by model X" is a prefix match; the id stays opaque to the format. RFC-0001's
+recommended principal types gain `model` and `system`, so attribution and visibility share
+one list.
+
 ### 3.3 `mergedFrom`
 
 `string[]` — the ids of the records consolidated into this one. Used with
@@ -95,6 +100,17 @@ delete them, the ids remain as opaque history.
 `speaker` is not renamed: it answers "who was talking" on an episode; `assertedBy`
 answers "who stands behind this claim" on any record.
 
+**Age of a claim (informative).** How old a claim is — when its evidence was obtained — is a
+separate axis from how it was obtained, and the format already carries it. An episode's
+`eventTime` is the observation time (`mentionTime` and `ingestionTime` are the other two legs
+of the bi-temporal triple); a fact or edge reaches it through `episodeID` /
+`evidenceEpisodeIDs`, and facts also carry an optional `eventTime` and `lastReinforcedAt`.
+`fact.createdAt`, `edge.ingestionTime` and `entity.updatedAt` say when the claim was written —
+the later timestamp for `merged` and `imported` records. `tValidFrom` / `tValidTo` say how
+long it held. `claimClass` is orthogonal to all of these, and staleness is the reader's
+judgement against its own tolerance: the format records the timestamps, never the verdict.
+(Raised on #14 by William Dubberley as an `asOf` field; resolved without a new field.)
+
 ### 3.5 Evidence Pack (§6)
 
 The Evidence Pack SHOULD include `claimClass` and `assertedBy` on its provenance rows so a
@@ -113,6 +129,17 @@ accuracy review.
 | mem0 memories (LLM-extracted) | `inferred` | `agent:mem0` |
 
 Adapters keep the raw source values in namespaced metadata as today.
+
+`inferred` is reserved for claims a model or rule derived from other memories. A memory an
+AI tool wrote down from what the person said is `asserted` — by the person when it is their
+statement, by the agent when it is the agent's own note (the Claude row above). A source that
+records only "written by an AI tool", with no sign of whether it transcribed or derived, maps
+to `imported` with `assertedBy: agent:<tool>`.
+
+An adapter MUST carry the source's evidence time into `eventTime` (episodes) or `tValidFrom`
+(facts, edges) when the source has one, rather than stamping the import time: the import
+boundary is where a claim's age would otherwise be destroyed. `ingestionTime` / `createdAt`
+remain the import-side timestamps.
 
 ## 5. Compatibility
 
@@ -137,19 +164,27 @@ field that makes the vocabulary useful to a reviewer without a graph query.
 - **L3 / Evidence Pack** gains: provenance rows carry `claimClass` and `assertedBy` when
   the host has them.
 
-## 8. Open questions
+## 8. Open questions (resolved 2026-12-02)
 
-1. Is five classes the right granularity? (`documented` — from a file — vs `asserted` —
-   from a person — is a distinction the Engram spec keeps and this RFC collapses.)
-2. Should `assertedBy` allow a list (co-asserted claims), or stay singular with
-   `mergedFrom` covering multi-origin cases?
-3. Should `episode` carry `claimClass` at all, or is `sourceType` (`chat` / `note` /
-   `event` / …) already that field for episodes? (Proposed: allow both; `sourceType` is
-   the *channel*, `claimClass` the *epistemic status*.)
-4. Model identifiers: recommend `model:<name>@<version>` or leave the id fully opaque?
+Comment period 2026-09-14 → 2026-10-05; resolved by lazy consensus with the input on
+[#14](https://github.com/MacPaw/portable-memory/issues/14).
+
+1. **Five classes — accepted.** `documented` (from a file) folds into `asserted`; no respondent
+   needed the distinction.
+2. **`assertedBy` stays singular.** A proposed `approvedBy` (an agent writes, a person signs
+   off) is not added in 1.2: the case is expressible with supersession — the inferred record is
+   superseded (`supersededBy`) by an `asserted` record from `user:…`, and the inference stays
+   visible as history. A host that needs the flat form carries `approvedBy` as a foreign field
+   under RFC-0002. Revisit if a second producer asks for a first-class field.
+3. **`episode` carries `claimClass` alongside `sourceType`** — channel vs epistemic status.
+4. **`model:<name>@<version>` is a SHOULD**; the id is otherwise opaque (§3.2).
+
+A fifth question raised during the period — an `asOf` timestamp for the age of a claim — is
+resolved without a new field; see *Age of a claim* in §3.4 and the adapter rule in §4.
 
 ## 9. Timeline
 
-Comment period until **2026-10-05** alongside RFC-0001 and RFC-0002; decision by lazy
-consensus (GOVERNANCE); implementation in both SDKs with fixture coverage; format
-**1.2.0**.
+Comment period 2026-09-14 → 2026-10-05 alongside RFC-0001 and RFC-0002; **accepted
+2026-12-02** by lazy consensus (GOVERNANCE). Implementation in both SDKs after RFC-0002, with
+fixture coverage (`Conformance/fixtures/sample-1.2.mem`); format **1.2.0** once both SDKs
+carry it.

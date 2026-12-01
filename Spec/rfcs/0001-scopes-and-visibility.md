@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft — open for comment until 2026-10-05 |
+| **Status** | Draft — comment period closed 2026-10-05 with no comments received; the §8 open questions are still to be resolved before acceptance |
 | **Discussion** | https://github.com/MacPaw/portable-memory/issues/11 |
 | **Target** | format **1.2.0** (minor, backward-compatible) |
 | **Author** | MacPaw (Sergii Kryvoblotskyi) · created 2026-09-14 |
@@ -67,8 +67,10 @@ was built to remove everywhere else.
   - `public` — no restriction.
 - **`principals`** (optional, `string[]`, de-duplicated, sorted by Unicode code point on
   export like every other list the canonical form sorts) — opaque identifiers of the form
-  `<type>:<id>`. Recommended types: `user`, `group`, `channel`, `space`, `agent`, `org`.
-  The format never resolves them (G2). Unknown types MUST be preserved.
+  `<type>:<id>`. Recommended types: `user`, `group`, `channel`, `space`, `agent`, `org`,
+  `model`, `system` — the last two shared with RFC-0003's `assertedBy`, so attribution and
+  visibility use one list (added 2026-12-02). The format never resolves them (G2). Unknown
+  types MUST be preserved.
 
 ### 3.2 Where it lives
 

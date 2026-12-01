@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft — open for comment until 2026-10-05 |
+| **Status** | **Accepted** 2026-12-02 — comment period closed 2026-10-05 with no objections; resolutions in §6 and on [issue #13](https://github.com/MacPaw/portable-memory/issues/13#issuecomment-7325912745). Implementation pending (format 1.2.0). |
 | **Discussion** | https://github.com/MacPaw/portable-memory/issues/13 |
 | **Target** | format **1.2.0** (minor); **prerequisite for RFC-0001** |
 | **Author** | MacPaw (Sergii Kryvoblotskyi) · created 2026-09-14 |
@@ -87,6 +87,12 @@ default to delegating to them for `kind == "episode"`.
 - The validator's "known-kind stream decodes" check is unchanged — foreign keys never make
   a record undecodable.
 
+### 3.5 Manifest capability
+
+A 1.2 writer whose store preserves foreign fields on every kind lists `ext:all-kinds` in the
+manifest `capabilities` (next to `bitemporal`, `tombstones`, …) so §9 capability negotiation
+can see it. Absence means episode-only `ext` — the 1.0 / 1.1 behaviour.
+
 ## 4. Compatibility
 
 - **Wire:** no change. Every 1.0/1.1 bundle is unaffected.
@@ -107,17 +113,24 @@ default to delegating to them for `kind == "episode"`.
 - **C. Per-kind method pairs on the seam** (`export_entity_ext`, …). Fourteen more
   methods for adopters to learn; the generic pair covers it. Rejected.
 
-## 6. Open questions
+## 6. Open questions (resolved 2026-12-02)
 
-1. Should the sidecar key for id-less kinds be the canonical-line hash (proposed) or
-   should those kinds simply gain an `id`? (Giving `factLink` / `episodeLink` /
-   `preference` ids is a larger change; the hash needs no wire change.)
-2. Size bound per record for foreign remainders (`MemLimits`) — one bound for the whole
-   file today; is a per-record cap needed against pathological input?
-3. Should the manifest advertise the capability (`capabilities: ["ext:all-kinds"]`) so a
-   sender can tell whether a receiver is L1-lossless for every kind?
+Comment period 2026-09-14 → 2026-10-05; resolutions recorded on
+[#13](https://github.com/MacPaw/portable-memory/issues/13).
+
+1. **Sidecar key for id-less kinds** (`factLink`, `episodeLink`, `preference`): the
+   lowercase-hex SHA-256 of the record's canonical *native* line, as proposed (§3.2). No wire
+   change, and stable across implementations because the canonical form is. Giving those
+   kinds ids stays a separate, later discussion.
+2. **Per-record size bound: none in 1.2.** The reference readers already bound every file
+   (`MemLimits.max_file_bytes`, 256 MiB, tunable by adopters), which bounds any single
+   record's foreign remainder too; a per-record cap is reader policy and can be added without
+   touching the format if a real case shows up.
+3. **Manifest capability: yes** — `ext:all-kinds` (§3.5).
 
 ## 7. Timeline
 
-Comment period until **2026-10-05** alongside RFC-0001; decision by lazy consensus
-(GOVERNANCE); implementation in both SDKs with the extended fixture; format **1.2.0**.
+Comment period 2026-09-14 → 2026-10-05 alongside RFC-0001; **accepted 2026-12-02** by lazy
+consensus (GOVERNANCE). Implementation in both SDKs with the extended fixture
+(`Conformance/fixtures/sample-1.2.mem`: an entity, an edge, a fact and a context each carrying
+a foreign field); format **1.2.0** once both SDKs carry it.
