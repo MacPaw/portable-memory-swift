@@ -10,11 +10,12 @@ list; the file is identical in both repositories.
 | Name | GitHub | Affiliation | Since | Focus |
 |---|---|---|---|---|
 | Sergii Kryvoblotskyi | [@Krivoblotsky](https://github.com/Krivoblotsky) | MacPaw | 2026-06 | Specification, JSON Schemas, conformance kit, RFC process, Python and Swift SDKs, releases |
+| Oleksii Nezhyborets | [@nezhyborets](https://github.com/nezhyborets) | Independent | 2026-12 | Pull-request review and merges in both repositories, Swift SDK, releases |
 
-A second maintainer seat is being filled; nominations follow
-[`GOVERNANCE.md`](GOVERNANCE.md#how-maintainers-are-added). Maintainers from outside
-MacPaw are actively sought: an implementer in another language, or a product that ships
-`.mem` import and export, is the natural candidate.
+Maintainers from outside MacPaw remain actively sought; nominations follow
+[`GOVERNANCE.md`](GOVERNANCE.md#how-maintainers-are-added). An implementer in another
+language, or a product that ships `.mem` import and export, is the natural candidate for
+the next seat.
 
 ## Emeritus
 
