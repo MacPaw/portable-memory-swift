@@ -20,6 +20,15 @@ both reference-SDK repositories.
 |---|---|---|---|
 | [Eney](https://eney.ai) (MacPaw) | Swift SDK 0.3.0 | import and export | Eney 0.22, October 2026 |
 
+## Hosts built on the reference SDKs
+
+Stores that implement the SDK's seam to read and write `.mem` through the reference code. They
+are adopters of the SDK, not independent implementations of the format.
+
+| Host | SDK | Role | Reference |
+|---|---|---|---|
+| **MemShift** `BundleStore` + `import_to_holdmem` (Osaka University and co-authors) | Python 0.3.0; 0.4.0 confirmed by the authors on 2 December 2026 | Exports a HoldMem store (facts, one evidence episode per fact, a vendor kind `memshift.item`, `ext` carriers) and rebuilds HoldMem from a bundle; `import_to_mem0` writes served facts into mem0 through `add(infer=False)` | [zichuanxu/memshift](https://github.com/zichuanxu/memshift) — `src/memshift/adapters/mem_export.py` |
+
 ## Independent implementations
 
 None confirmed yet. Two exporters found in other open-source projects are under review with
