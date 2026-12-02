@@ -36,6 +36,7 @@ sys.path.insert(0, str(HERE.parents[1]))
 
 from portable_memory import (  # noqa: E402
     BundleExporter,
+    ClaimClass,
     PortableCategory,
     PortableContext,
     PortableEdge,
@@ -131,7 +132,7 @@ def build_store() -> FixtureStore:
 
     alice = PortableEntity(id="ent_alice", entity_type="person", canonical_name="Alice", aliases=["Al"],
                            summary="The user.", sensitivity="low", updated_at=FIXED_NOW,
-                           claim_class="asserted", asserted_by="user:alice@example.com")
+                           claim_class=ClaimClass.ASSERTED, asserted_by="user:alice@example.com")
     macpaw = PortableEntity(id="ent_macpaw", entity_type="organization", canonical_name="MacPaw", aliases=[],
                             summary="Where Alice works.", sensitivity="low", updated_at=FIXED_NOW)
     store.import_entity(alice)
@@ -140,16 +141,16 @@ def build_store() -> FixtureStore:
 
     edge = PortableEdge(id="edge_alice_macpaw", src_entity_id="ent_alice", dst_entity_id="ent_macpaw",
                         edge_type="works_at", t_valid_from=FIXED_NOW, ingestion_time=FIXED_NOW, confidence=0.9,
-                        evidence_episode_ids=[ep0], claim_class="inferred", asserted_by="model:example-llm@2026-01")
+                        evidence_episode_ids=[ep0], claim_class=ClaimClass.INFERRED, asserted_by="model:example-llm@2026-01")
     store.import_edge(edge)
     _with_ext(store, "edge", edge, '{"x-weight":0.25}')
 
     fact1 = PortableFact(id="fact_1", episode_id=ep0, subject="Alice", predicate="works_at", obj="MacPaw",
                          text="Alice works at MacPaw.", t_valid_from=FIXED_NOW, confidence=0.8, importance=0.5,
-                         created_at=FIXED_NOW, claim_class="inferred", asserted_by="model:example-llm@2026-01")
+                         created_at=FIXED_NOW, claim_class=ClaimClass.INFERRED, asserted_by="model:example-llm@2026-01")
     fact2 = PortableFact(id="fact_2", episode_id=ep1, subject="Alice", predicate="prefers", obj="short answers",
                          text="Alice prefers short answers.", t_valid_from=FIXED_NOW, confidence=0.7, importance=0.4,
-                         created_at=FIXED_NOW, claim_class="merged", asserted_by="system:reconciler",
+                         created_at=FIXED_NOW, claim_class=ClaimClass.MERGED, asserted_by="system:reconciler",
                          merged_from=["fact_0a", "fact_0b"])
     store.import_fact(fact1)
     store.import_fact(fact2)

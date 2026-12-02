@@ -140,7 +140,7 @@ if you ship or study the format, add a row.
 ## Install
 
 ```swift
-.package(url: "https://github.com/MacPaw/portable-memory-swift.git", from: "0.3.0")
+.package(url: "https://github.com/MacPaw/portable-memory-swift.git", from: "0.4.0")
 ```
 
 ```swift
