@@ -14,8 +14,10 @@ code block).
 What the expected output pins down: fence handling (surrounding prose ignored), separator
 tolerance, bullet/number stripping, header → `categories`, continuation joining, verbatim
 `transfer_date_raw` / `transfer_section` / `transfer_line` metadata, date parsing (ISO,
-`Month YYYY`, unknown → undated), deterministic `tx_<sha256[:24]>` ids, and duplicate
-collapse (the repeated last line produces no second episode).
+`Month YYYY`, unknown → undated), deterministic `tx_<sha256[:24]>` ids, duplicate
+collapse (the repeated last line produces no second episode), and the provenance pair
+every transfer episode carries since format 1.2 — `claimClass: imported`,
+`assertedBy: agent:<source>` (RFC-0003 §4).
 
 The Python test `tests/test_adapter_transfer.py::test_fixture_parity_with_swift` and the
 Swift test `TransferTextAdapterTests.testFixtureParityWithPython` both compare against the

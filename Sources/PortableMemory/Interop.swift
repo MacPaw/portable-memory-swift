@@ -65,8 +65,9 @@ public enum JSONValue: Codable, Sendable, Equatable {
 }
 
 public enum Interop {
-    /// The native JSON keys on a `PortableEpisode`. Any key found on an imported
-    /// episode line that is NOT in this set is a foreign field → `ext`.
+    /// The native JSON keys on a `PortableEpisode` — every field, optional ones included,
+    /// like the Python SDK's dataclass field list. Any key found on an imported episode line
+    /// that is NOT in this set is a foreign field → `ext`.
     public static let knownEpisodeKeys: Set<String> = {
         let e = PortableEpisode(
             id: "", eventTime: Date(timeIntervalSince1970: 0),
@@ -77,7 +78,11 @@ public enum Interop {
             contextID: "", categories: [], importance: 0, confidence: 0,
             lifecycleState: "", extractionState: "", lastAccessed: Date(timeIntervalSince1970: 0),
             accessCount: 0, pinned: false, expirationDate: Date(timeIntervalSince1970: 0),
-            vaultRefs: [], speaker: "")
+            vaultRefs: [], speaker: "",
+            // Every optional set, so the template's encoding names every native key —
+            // including the RFC-0003 provenance fields. A nil optional would be omitted
+            // and its key misread as foreign on import.
+            claimClass: "", assertedBy: "", mergedFrom: [])
         guard let data = try? MemCodec.encoder.encode(e),
               let obj = try? MemCodec.decoder.decode([String: JSONValue].self, from: data) else { return [] }
         return Set(obj.keys)

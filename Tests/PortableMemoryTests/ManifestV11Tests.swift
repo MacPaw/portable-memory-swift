@@ -7,7 +7,7 @@ import XCTest
 final class ManifestV11Tests: XCTestCase {
     private let fixed = Date(timeIntervalSince1970: 1_700_000_000)   // 2023-11-14T22:13:20Z
     /// sha256 of the CHECKSUMS file of the transfer-fixture bundle — identical in the Python suite.
-    private let parityDigest = "1f7f0cdce93ef223537e6106b4713af03ff725e5ec07ab984cc805f719d6e401"
+    private let parityDigest = "be44b49f145a94b934dab2283f569f0cb9559da3de25d53bfe3962b0cac75f42"   // transfer episodes carry claimClass/assertedBy since RFC-0003
 
     private var root: URL {
         URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

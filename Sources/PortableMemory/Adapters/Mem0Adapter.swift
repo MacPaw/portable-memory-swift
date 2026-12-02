@@ -105,7 +105,9 @@ public enum Mem0Adapter {
             contextID: (runId?.isEmpty == false) ? runId : nil, categories: categories,
             importance: 0.5, confidence: 0.7, lifecycleState: "HOT", extractionState: "done",
             lastAccessed: nil, accessCount: 0, pinned: false, expirationDate: expiration,
-            vaultRefs: [], speaker: (role == "user" || role == "assistant") ? role : nil)
+            vaultRefs: [], speaker: (role == "user" || role == "assistant") ? role : nil,
+            // RFC-0003 §4: mem0 memories are LLM-extracted, hence `inferred`.
+            claimClass: ClaimClass.inferred, assertedBy: "agent:mem0")
     }
 
     static func stringify(_ v: Any) -> String {

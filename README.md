@@ -171,7 +171,7 @@ No. Every method on `PortableMemoryStore` has a default (empty read / no-op writ
 They survive untouched. Unknown fields on any record are preserved in `ext` (every kind since format 1.2); entire unknown record kinds round-trip **verbatim**. Importing another vendor's bundle and re-exporting drops nothing — that's what "lossless superset" means.
 
 **How are merges and conflicts handled?**
-Import is **merge-by-id and idempotent** — re-importing the same bundle is a no-op. Bi-temporal facts and edges **supersede rather than overwrite** (both rows kept, validity windows set), so history is preserved and a point-in-time (`as_of`) view reconstructs any past state.
+Import is **merge-by-id and idempotent** — re-importing the same bundle is a no-op. Bi-temporal facts and edges **supersede rather than overwrite** (both rows kept, validity windows set), so history is preserved and a point-in-time (`as_of`) view reconstructs any past state. Since format 1.2 a consolidated record says so — `claimClass: merged` with `mergedFrom` naming what it replaced — and any episode, fact, edge or entity can state how it came to be (`asserted`, `observed`, `inferred`, `merged`, `imported`) and who stands behind it (`assertedBy`, [RFC-0003](Spec/rfcs/0003-provenance-typing.md)).
 
 **How do I claim a conformance level?**
 Run the [`Conformance/`](Conformance) checklist. **L0**: the validator passes on your export. **L1**: export → import reproduces the store and a second import is a no-op. **L2** (the badge): pass the deletion-propagation probe — a deleted item is unreachable via every route *and* a tombstone was written. **L3**: full audit trail + Evidence Pack + signed tombstones.

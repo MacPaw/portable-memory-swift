@@ -15,12 +15,13 @@ independent of the on-disk **format** version (`format` in the manifest).
   capability; five claim classes, singular `assertedBy` (no `approvedBy`), `claimClass` on
   episodes alongside `sourceType`, `model:<name>@<version>` as a SHOULD; a claim's age is read
   from the existing bi-temporal fields, and adapters MUST carry the source's evidence time.
-  RFC-0001's recommended principal types gain `model` and `system`. RFC-0002 ships in this
-  release (format 1.2.0, see *Added*); RFC-0003 follows in the next.
+  RFC-0001's recommended principal types gain `model` and `system`. RFC-0002 and RFC-0003 ship
+  in this release (format 1.2.0, see *Added*).
 - Spec §2 and §10 pointers updated from "proposed" to "accepted" for RFC-0003 and RFC-0002.
   The `Spec/` tree stays byte-identical to the Python repo's.
 - Specification **v1.2**: §3.2 *Format 1.2 additions*, §8 (L1 wording), §9 *format history*, §10
-  `ext` for every kind; RFC-0002 status → Implemented.
+  `ext` for every kind; RFC-0002 status → Implemented. §2 *Typed provenance*, §6 Evidence Pack
+  SHOULD, §10 adapter provenance row; RFC-0003 status → Implemented.
 
 ### Added
 
@@ -33,6 +34,15 @@ independent of the on-disk **format** version (`format` in the manifest).
   their canonical native line (`Interop.extKey`; `PortableIdentified` marks the kinds with an
   id). Manifests declare `ext:all-kinds`; `format` is now `1.2.0`; every 1.0/1.1 bundle remains
   valid. New helpers: `Interop.extractExt`, `mergeExt`, `extKey`, `nativeKeys(of:)`.
+- **Typed provenance — `claimClass`, `assertedBy`, `mergedFrom`** ([RFC-0003](Spec/rfcs/0003-provenance-typing.md),
+  MacPaw/portable-memory#14) as optional properties with defaulted initializer parameters on
+  `PortableEpisode`, `PortableEntity`, `PortableEdge` and `PortableFact` (documented values in
+  `ClaimClass`); schemas gain `$defs/claimClass`, `$defs/principal`, `$defs/mergedFrom` (unique ids). Adapters
+  set the RFC-0003 §4 pair: transfer text `imported` / `agent:<source>`, ChatGPT turns `observed` /
+  `user:owner` or `agent:chatgpt`, ChatGPT saved memories and Claude memory files `asserted` /
+  `agent:chatgpt` or `agent:claude`, mem0 `inferred` / `agent:mem0`. **Parity bytes changed:**
+  `Conformance/fixtures/transfer/expected-episode.jsonl` and the manifest-test digest now include
+  the pair; `sample-1.1.mem` is unchanged.
 - **`Conformance/fixtures/sample-1.2.mem`** — the format-1.2 cross-SDK fixture written by the
   Python SDK: the 1.1 content plus an episode, a context, two entities, an edge, two facts, a
   fact link, an episode link, two preferences and a category, most carrying foreign fields.

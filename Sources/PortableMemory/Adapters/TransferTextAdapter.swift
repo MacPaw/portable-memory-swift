@@ -344,7 +344,10 @@ public enum TransferTextAdapter {
             categories: e.section.map { [$0] } ?? [],
             importance: 0.5, confidence: 0.7, lifecycleState: "HOT", extractionState: "done",
             lastAccessed: nil, accessCount: 0, pinned: false, expirationDate: nil,
-            vaultRefs: [], speaker: nil)
+            vaultRefs: [], speaker: nil,
+            // RFC-0003 §4: pasted memory-transfer text is `imported`, asserted by the assistant
+            // that produced the export.
+            claimClass: ClaimClass.imported, assertedBy: source.map { "agent:\($0)" })
     }
 
     static func renderLines(_ episodes: [PortableEpisode]) -> [String] {

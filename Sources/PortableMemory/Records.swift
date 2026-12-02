@@ -8,6 +8,17 @@ import Foundation
 // not inlined here (the receiver re-embeds, spec §2). The episode is the atomic,
 // cross-vendor unit and additionally carries `ext` for foreign fields (see Interop).
 
+/// The documented `claimClass` values (RFC-0003 §3.1). The field is an open string: receivers
+/// preserve values they do not know, so the vocabulary can grow.
+public enum ClaimClass {
+    public static let asserted = "asserted"   // stated directly by a person or an authoritative source
+    public static let observed = "observed"   // recorded by the system as it happened
+    public static let inferred = "inferred"   // derived by a model or rule from other memories
+    public static let merged = "merged"       // the consolidation of two or more earlier records
+    public static let imported = "imported"   // brought in through an adapter, class unknown at source
+    public static let all: Set<String> = [asserted, observed, inferred, merged, imported]
+}
+
 public struct PortableEpisode: Codable, Sendable {
     public var id: String
     public var eventTime: Date
@@ -33,6 +44,11 @@ public struct PortableEpisode: Codable, Sendable {
     public var expirationDate: Date?
     public var vaultRefs: [String]
     public var speaker: String?
+    /// Typed provenance (format 1.2, RFC-0003): how the record came to be, who stands behind
+    /// it, and what it consolidated. Optional; absent means unspecified.
+    public var claimClass: String?
+    public var assertedBy: String?
+    public var mergedFrom: [String]?
 
     public init(id: String, eventTime: Date, mentionTime: Date, ingestionTime: Date,
                 sourceType: String, sourceID: String?, actors: [String], summary: String,
@@ -40,7 +56,8 @@ public struct PortableEpisode: Codable, Sendable {
                 metadata: [String: String], contextID: String?, categories: [String],
                 importance: Double, confidence: Double, lifecycleState: String,
                 extractionState: String, lastAccessed: Date?, accessCount: Int,
-                pinned: Bool, expirationDate: Date?, vaultRefs: [String], speaker: String?) {
+                pinned: Bool, expirationDate: Date?, vaultRefs: [String], speaker: String?,
+                claimClass: String? = nil, assertedBy: String? = nil, mergedFrom: [String]? = nil) {
         self.id = id; self.eventTime = eventTime; self.mentionTime = mentionTime
         self.ingestionTime = ingestionTime; self.sourceType = sourceType
         self.sourceID = sourceID; self.actors = actors; self.summary = summary
@@ -50,6 +67,7 @@ public struct PortableEpisode: Codable, Sendable {
         self.lifecycleState = lifecycleState; self.extractionState = extractionState
         self.lastAccessed = lastAccessed; self.accessCount = accessCount; self.pinned = pinned
         self.expirationDate = expirationDate; self.vaultRefs = vaultRefs; self.speaker = speaker
+        self.claimClass = claimClass; self.assertedBy = assertedBy; self.mergedFrom = mergedFrom
     }
 }
 
@@ -61,11 +79,18 @@ public struct PortableEntity: Codable, Sendable {
     public var summary: String
     public var sensitivity: String
     public var updatedAt: Date
+    /// Typed provenance (format 1.2, RFC-0003): how the record came to be, who stands behind
+    /// it, and what it consolidated. Optional; absent means unspecified.
+    public var claimClass: String?
+    public var assertedBy: String?
+    public var mergedFrom: [String]?
     public init(id: String, type: String, canonicalName: String, aliases: [String],
-                summary: String, sensitivity: String, updatedAt: Date) {
+                summary: String, sensitivity: String, updatedAt: Date,
+                claimClass: String? = nil, assertedBy: String? = nil, mergedFrom: [String]? = nil) {
         self.id = id; self.type = type; self.canonicalName = canonicalName
         self.aliases = aliases; self.summary = summary; self.sensitivity = sensitivity
         self.updatedAt = updatedAt
+        self.claimClass = claimClass; self.assertedBy = assertedBy; self.mergedFrom = mergedFrom
     }
 }
 
@@ -80,13 +105,20 @@ public struct PortableEdge: Codable, Sendable {
     public var confidence: Double
     public var evidenceEpisodeIDs: [String]
     public var supersededBy: String?
+    /// Typed provenance (format 1.2, RFC-0003): how the record came to be, who stands behind
+    /// it, and what it consolidated. Optional; absent means unspecified.
+    public var claimClass: String?
+    public var assertedBy: String?
+    public var mergedFrom: [String]?
     public init(id: String, srcEntityID: String, dstEntityID: String, edgeType: String,
                 tValidFrom: Date, tValidTo: Date?, ingestionTime: Date, confidence: Double,
-                evidenceEpisodeIDs: [String], supersededBy: String?) {
+                evidenceEpisodeIDs: [String], supersededBy: String?,
+                claimClass: String? = nil, assertedBy: String? = nil, mergedFrom: [String]? = nil) {
         self.id = id; self.srcEntityID = srcEntityID; self.dstEntityID = dstEntityID
         self.edgeType = edgeType; self.tValidFrom = tValidFrom; self.tValidTo = tValidTo
         self.ingestionTime = ingestionTime; self.confidence = confidence
         self.evidenceEpisodeIDs = evidenceEpisodeIDs; self.supersededBy = supersededBy
+        self.claimClass = claimClass; self.assertedBy = assertedBy; self.mergedFrom = mergedFrom
     }
 }
 
@@ -108,17 +140,24 @@ public struct PortableFact: Codable, Sendable {
     public var lastReinforcedAt: Date?
     public var prunedAt: Date?
     public var createdAt: Date
+    /// Typed provenance (format 1.2, RFC-0003): how the record came to be, who stands behind
+    /// it, and what it consolidated. Optional; absent means unspecified.
+    public var claimClass: String?
+    public var assertedBy: String?
+    public var mergedFrom: [String]?
     public init(id: String, episodeID: String, subject: String, predicate: String,
                 object: String, text: String, eventTime: Date?, tValidFrom: Date,
                 tValidTo: Date?, supersededBy: String?, confidence: Double, importance: Double,
                 speaker: String?, reconciledAt: Date?, lastReinforcedAt: Date?,
-                prunedAt: Date?, createdAt: Date) {
+                prunedAt: Date?, createdAt: Date,
+                claimClass: String? = nil, assertedBy: String? = nil, mergedFrom: [String]? = nil) {
         self.id = id; self.episodeID = episodeID; self.subject = subject
         self.predicate = predicate; self.object = object; self.text = text
         self.eventTime = eventTime; self.tValidFrom = tValidFrom; self.tValidTo = tValidTo
         self.supersededBy = supersededBy; self.confidence = confidence; self.importance = importance
         self.speaker = speaker; self.reconciledAt = reconciledAt
         self.lastReinforcedAt = lastReinforcedAt; self.prunedAt = prunedAt; self.createdAt = createdAt
+        self.claimClass = claimClass; self.assertedBy = assertedBy; self.mergedFrom = mergedFrom
     }
 }
 
