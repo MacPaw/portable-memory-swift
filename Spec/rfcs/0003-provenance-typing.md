@@ -82,8 +82,8 @@ one list.
 
 ### 3.3 `mergedFrom`
 
-`string[]` — the ids of the records consolidated into this one. Used with
-`claimClass: merged`. The merged-away records are expected to be **superseded, not
+`string[]` — the ids of the records consolidated into this one, each id at most once
+(`uniqueItems` in the schemas). Used with `claimClass: merged`. The merged-away records are expected to be **superseded, not
 deleted** (§2 bi-temporal rule), so the lineage stays reconstructible; if a host does
 delete them, the ids remain as opaque history.
 

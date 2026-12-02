@@ -29,7 +29,15 @@
     "pinned": { "type": "boolean" },
     "expirationDate": { "type": ["string", "null"], "format": "date-time" },
     "vaultRefs": { "type": "array", "items": { "type": "string" } },
-    "speaker": { "type": ["string", "null"] }
+    "speaker": { "type": ["string", "null"] },
+    "claimClass": { "$ref": "#/$defs/claimClass" },
+    "assertedBy": { "$ref": "#/$defs/principal" },
+    "mergedFrom": { "$ref": "#/$defs/mergedFrom" }
   },
-  "additionalProperties": true
+  "additionalProperties": true,
+  "$defs": {
+    "claimClass": { "type": "string", "description": "How the record came to be (RFC-0003 §3.1). Documented values: asserted, observed, inferred, merged, imported. Open: receivers preserve values they do not know." },
+    "principal": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*:.+$", "description": "One principal in <type>:<id> form (RFC-0001): user:, group:, channel:, space:, agent:, org:, model:<name>@<version>, system:. Opaque to the format." },
+    "mergedFrom": { "type": "array", "items": { "type": "string" }, "uniqueItems": true, "description": "Ids of the records consolidated into this one (RFC-0003 §3.3); used with claimClass merged." }
+  }
 }

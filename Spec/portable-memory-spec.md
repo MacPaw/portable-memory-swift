@@ -209,8 +209,8 @@ Vendors **may** add kinds; unknown kinds round-trip verbatim.
   an adapter. `assertedBy` names the one principal who stands behind the claim, in
   RFC-0001's `<type>:<id>` form — `user:alice@example.com`, `agent:claude-code`,
   `model:gpt-5@2026-06` (`model:<name>@<version>` is a SHOULD), `system:mnemos`; it is
-  opaque to the format. `mergedFrom` lists the ids a `merged` record consolidated; the
-  merged-away records are expected to be superseded, not deleted. None of the three is
+  opaque to the format. `mergedFrom` lists the ids a `merged` record consolidated, each at
+  most once; the merged-away records are expected to be superseded, not deleted. None of the three is
   part of record identity (§4.1); on merge `claimClass` follows the surviving record and
   `mergedFrom` lists are unioned. `speaker` keeps its meaning (who was talking on an
   episode); `assertedBy` is the claimant. Adapters MUST carry the source's evidence time

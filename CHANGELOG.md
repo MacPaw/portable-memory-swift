@@ -37,7 +37,7 @@ independent of the on-disk **format** version (`format` in the manifest).
 - **Typed provenance — `claimClass`, `assertedBy`, `mergedFrom`** ([RFC-0003](Spec/rfcs/0003-provenance-typing.md),
   MacPaw/portable-memory#14) as optional properties with defaulted initializer parameters on
   `PortableEpisode`, `PortableEntity`, `PortableEdge` and `PortableFact` (documented values in
-  `ClaimClass`); schemas gain `$defs/claimClass`, `$defs/principal`, `$defs/mergedFrom`. Adapters
+  `ClaimClass`); schemas gain `$defs/claimClass`, `$defs/principal`, `$defs/mergedFrom` (unique ids). Adapters
   set the RFC-0003 §4 pair: transfer text `imported` / `agent:<source>`, ChatGPT turns `observed` /
   `user:owner` or `agent:chatgpt`, ChatGPT saved memories and Claude memory files `asserted` /
   `agent:chatgpt` or `agent:claude`, mem0 `inferred` / `agent:mem0`. **Parity bytes changed:**
