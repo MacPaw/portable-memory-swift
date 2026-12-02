@@ -128,6 +128,13 @@ The format is a superset container that absorbs other providers' memory without 
 
 What a source doesn't model rides in via `ext` (fields) and passthrough (kinds); new adapters map what's modeled and preserve the rest. Full mapping in the spec §10.
 
+## Who uses it
+
+[`ADOPTERS.md`](ADOPTERS.md) lists production users and published evaluations with a public
+reference for each, affiliation stated; [`IMPLEMENTATIONS.md`](IMPLEMENTATIONS.md) lists every
+known reader or writer of `.mem` bundles with its conformance level. Both grow by pull request —
+if you ship or study the format, add a row.
+
 ---
 
 ## Install
