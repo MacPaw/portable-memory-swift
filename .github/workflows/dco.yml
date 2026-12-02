@@ -1,0 +1,54 @@
+name: DCO
+
+# Every commit in a pull request must carry a Developer Certificate of Origin sign-off
+# (`git commit -s`), as CONTRIBUTING.md requires. Plain git, no third-party action.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  dco:
+    name: Signed-off-by on every commit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the whole history, so the base..head walk below is complete
+      - name: Check the sign-off line
+        shell: bash
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          # Both ends of the range must be present locally, or the walk below comes back
+          # empty and the job would pass without checking anything. The head comes in
+          # through the pull-request ref, which the base repository serves for forks too.
+          git fetch --no-tags --quiet origin "refs/heads/$BASE_REF" "refs/pull/$PR_NUMBER/head" \
+            || { echo "::error::could not fetch $BASE_REF or pull/$PR_NUMBER/head from origin"; exit 1; }
+          git cat-file -e "$BASE^{commit}" && git cat-file -e "$HEAD^{commit}" \
+            || { echo "::error::base $BASE or head $HEAD is missing after the fetch"; exit 1; }
+          commits=$(git rev-list --no-merges "$BASE..$HEAD") \
+            || { echo "::error::git rev-list failed for $BASE..$HEAD"; exit 1; }
+          if [ -z "$commits" ]; then
+            echo "::notice::no non-merge commits in $BASE..$HEAD; nothing to check"
+            exit 0
+          fi
+          # Accepts the trailer `git commit -s` writes, `Signed-off-by: Name <email>`, in any
+          # key case, with CRLF endings or trailing whitespace; the email needs an `@`.
+          status=0
+          while IFS= read -r commit; do
+            message=$(git log -1 --format=%B "$commit" | tr -d '\r')
+            if grep -qiE '^Signed-off-by: .+ <[^<>[:space:]]+@[^<>[:space:]]+>[[:space:]]*$' <<<"$message"; then
+              echo "ok      $commit"
+            else
+              echo "::error::commit $commit has no 'Signed-off-by: Name <email>' line — amend it with 'git commit -s'"
+              status=1
+            fi
+          done <<<"$commits"
+          exit $status
