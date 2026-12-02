@@ -6,7 +6,7 @@ import Foundation
 // vendors — losslessly, locally, and verifiably governed. A bundle is a plain
 // directory of JSONL streams plus a manifest and a checksum file; no server is needed
 // to read, verify, or transfer it. The format is a lossless SUPERSET container:
-// foreign FIELDS on the episode record survive via `ext`, and entire foreign KINDS
+// foreign FIELDS on every native record survive via `ext`, and entire foreign KINDS
 // round-trip verbatim, so a newer or other-vendor bundle never loses data in any
 // conformant reader.
 //
@@ -15,8 +15,10 @@ import Foundation
 public enum MemFormat {
     /// Semantic version of the on-disk format. Importers negotiate by this + capabilities.
     /// 1.1.0 added the optional manifest fields `specURL`, `coverage`, `scopes` and
-    /// `bundleDigest`; 1.0 bundles remain valid (same major).
-    public static let version = "1.1.0"
+    /// `bundleDigest`. 1.2.0 generalizes the `ext` foreign-field carrier to every record kind
+    /// (RFC-0002) and declares it with the `ext:all-kinds` capability. 1.0 and 1.1 bundles
+    /// remain valid (same major).
+    public static let version = "1.2.0"
     /// Where the specification this bundle follows lives (`manifest.specURL`).
     public static let specURL = "https://github.com/MacPaw/portable-memory/blob/main/Spec/portable-memory-spec.md"
     /// Conventional bundle directory suffix.

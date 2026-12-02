@@ -6,6 +6,7 @@ import XCTest
 actor InMemoryStore: PortableMemoryStore {
     var episodes: [String: PortableEpisode] = [:]
     var episodeExt: [String: String] = [:]
+    var ext: [MemKind: [String: String]] = [:]   // kind → record key → foreign-field JSON (RFC-0002)
     var entities: [String: PortableEntity] = [:]
     var edges: [String: PortableEdge] = [:]
     var tombstones: [Tombstone] = []
@@ -17,6 +18,7 @@ actor InMemoryStore: PortableMemoryStore {
     }
     func exportEpisodes() -> [PortableEpisode] { episodes.values.sorted { $0.id < $1.id } }
     func exportEpisodeExt() -> [String: String] { episodeExt }
+    func exportExt(kind: MemKind) -> [String: String] { kind == .episode ? episodeExt : (ext[kind] ?? [:]) }
     func exportEntities() -> [PortableEntity] { entities.values.sorted { $0.id < $1.id } }
     func exportEdges() -> [PortableEdge] { edges.values.sorted { $0.id < $1.id } }
     func exportTombstones(since: Date?) -> [Tombstone] {
@@ -31,6 +33,7 @@ actor InMemoryStore: PortableMemoryStore {
         // holds it, and record the id so a later merge can't resurrect it.
         episodes[t.targetID] = nil
         episodeExt[t.targetID] = nil
+        for kind in ext.keys { ext[kind]?[t.targetID] = nil }
         entities[t.targetID] = nil
         edges[t.targetID] = nil
         tombstonedIDs.insert(t.targetID)
@@ -40,6 +43,7 @@ actor InMemoryStore: PortableMemoryStore {
         episodes[e.id] = e
         episodeExt[e.id] = ext
     }
+    func importExt(kind: MemKind, key: String, ext value: String) { ext[kind, default: [:]][key] = value }
     func importEntity(_ e: PortableEntity) { entities[e.id] = e }
     func importEdge(_ e: PortableEdge) { edges[e.id] = e }
     func storePassthrough(kind: String, lines: [String]) { passthrough[kind] = lines }
@@ -56,6 +60,7 @@ actor InMemoryStore: PortableMemoryStore {
     func edgeIDs() -> [String] { edges.keys.sorted() }
     func summaryFor(_ id: String) -> String? { episodes[id]?.summary }
     func extFor(_ id: String) -> String? { episodeExt[id] }
+    func extFor(kind: MemKind, key: String) -> String? { ext[kind]?[key] }
     func passthroughFor(_ kind: String) -> [String] { passthrough[kind] ?? [] }
 }
 

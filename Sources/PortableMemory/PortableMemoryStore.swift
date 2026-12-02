@@ -17,7 +17,8 @@ public struct StoreInfo: Sendable {
 /// PERSISTENCE (owned by the adopter). `BundleExporter` reads through this protocol;
 /// `BundleImporter` writes through it. The package owns bundle I/O, the manifest,
 /// checksums, deterministic JSONL, tombstone-first ordering, `--since` filtering, and
-/// `ext`/passthrough; the host owns mapping its store to/from the portable DTOs and
+/// `ext` (for every record kind, RFC-0002) / passthrough; the host owns mapping its store
+/// to/from the portable DTOs and
 /// re-deriving its own artifacts (FTS, embeddings, …) on import.
 ///
 /// Every requirement has a default (empty read / no-op write), so an adopter overrides
@@ -29,6 +30,14 @@ public protocol PortableMemoryStore: Sendable {
     // MARK: Export readers (full snapshots; the exporter applies --since filtering)
     func exportEpisodes() async throws -> [PortableEpisode]
     func exportEpisodeExt() async throws -> [String: String]   // episode id → foreign-field JSON
+    /// Record key → foreign-field JSON for every record of `kind` that carries fields the
+    /// portable DTO does not model (RFC-0002). The key is the record `id`, or for the
+    /// id-less kinds (`factLink`, `episodeLink`, `preference`, `category`) the SHA-256 of
+    /// the record's canonical native line — see `Interop.extKey`. The exporter merges each
+    /// value back onto the native JSON without overriding native keys. Default: episodes
+    /// delegate to `exportEpisodeExt()` (the 1.0 seam adopters already implement); every
+    /// other kind carries nothing.
+    func exportExt(kind: MemKind) async throws -> [String: String]
     func exportEntities() async throws -> [PortableEntity]
     func exportEdges() async throws -> [PortableEdge]
     func exportFacts() async throws -> [PortableFact]
@@ -58,6 +67,12 @@ public protocol PortableMemoryStore: Sendable {
     /// also be reported by `tombstonedTargetIDs()`.
     func applyTombstone(_ t: Tombstone) async throws
     func importEpisode(_ e: PortableEpisode, ext: String?) async throws
+    /// Persist the foreign-field JSON `ext` of the `kind` record identified by `key`
+    /// (RFC-0002; the same key `exportExt(kind:)` returns). Called after the record's own
+    /// `import*` writer, and only when the line carried foreign fields. Episodes are not
+    /// routed here: they receive `ext` through `importEpisode(_:ext:)`. Default: drop —
+    /// the store then is not L1-lossless for that kind.
+    func importExt(kind: MemKind, key: String, ext: String) async throws
     func importEntity(_ e: PortableEntity) async throws
     func importEdge(_ e: PortableEdge) async throws
     func importFact(_ f: PortableFact) async throws
@@ -94,6 +109,9 @@ public extension PortableMemoryStore {
 
     func exportEpisodes() async throws -> [PortableEpisode] { [] }
     func exportEpisodeExt() async throws -> [String: String] { [:] }
+    func exportExt(kind: MemKind) async throws -> [String: String] {
+        kind == .episode ? try await exportEpisodeExt() : [:]
+    }
     func exportEntities() async throws -> [PortableEntity] { [] }
     func exportEdges() async throws -> [PortableEdge] { [] }
     func exportFacts() async throws -> [PortableFact] { [] }
@@ -116,6 +134,7 @@ public extension PortableMemoryStore {
     func tombstonedTargetIDs() async throws -> Set<String> { [] }
     func applyTombstone(_ t: Tombstone) async throws {}
     func importEpisode(_ e: PortableEpisode, ext: String?) async throws {}
+    func importExt(kind: MemKind, key: String, ext: String) async throws {}
     func importEntity(_ e: PortableEntity) async throws {}
     func importEdge(_ e: PortableEdge) async throws {}
     func importFact(_ f: PortableFact) async throws {}
