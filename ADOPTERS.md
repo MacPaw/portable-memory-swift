@@ -15,7 +15,7 @@ file is identical in both reference-SDK repositories.
 
 | Who | What | Date | Public reference |
 |---|---|---|---|
-| **MemShift** — Zichuan Xu, Haochen Zhang, Yuyang Dong, Makoto Onizuka, Chuan Xiao (Osaka University and co-authors) | A benchmark for LLM-derived personal memory whose *export* shift exports a memory to Portable Memory and imports it in a second implementation, built on the Python reference SDK 0.3.0 | November 2026 | [arXiv 2611.02338](https://arxiv.org/abs/2611.02338) · [zichuanxu/memshift](https://github.com/zichuanxu/memshift) (`src/memshift/adapters/mem_export.py`) |
+| **MemShift** — Zichuan Xu, Haochen Zhang, Yuyang Dong, Makoto Onizuka, Chuan Xiao (Osaka University and co-authors) | A benchmark for LLM-derived personal memory whose *export* shift exports a HoldMem store to Portable Memory through the Python reference SDK and rebuilds it in a second store; its `ext_survival` check measures which carriers of foreign data — a vendor kind, episode `ext`, fact `ext` — survive a validate → import → re-export round trip. **Confirmed by the authors on 2 December 2026:** the round trip behaved as the paper expected; SDK 0.3.0 dropped foreign fields on fact records, so they carried them as a custom kind; SDK 0.4.0 (format 1.2) keeps them. | November 2026; confirmed 2 December 2026 | [arXiv 2611.02338](https://arxiv.org/abs/2611.02338) · [zichuanxu/memshift](https://github.com/zichuanxu/memshift) (`src/memshift/adapters/mem_export.py`, whose docstring records the 0.3.0 → 0.4.0 difference) |
 
 ## Adding an entry
 
