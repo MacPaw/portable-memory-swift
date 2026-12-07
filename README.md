@@ -93,7 +93,7 @@ let report   = try await BundleImporter().importBundle(MyStore(), from: bundleUR
 let result   = BundleValidator().validate(bundle: bundleURL)                        // L0 check
 ```
 
-Ingest another vendor's export with an adapter (mem0, ChatGPT, and Claude ship in the box):
+Ingest another vendor's export with an adapter (mem0, ChatGPT, Claude and the Open Memory Protocol ship in the box):
 
 ```swift
 var episodes = try Mem0Adapter.parseEpisodes(Data(contentsOf: mem0ExportURL))       // mem0
@@ -102,6 +102,15 @@ episodes += ClaudeAdapter.parseEpisodes(files: [                                
     (path: "memory/MEMORY.md", content: memoryIndexText),
 ])
 ```
+
+**Open Memory Protocol.** A `.mem` bundle is also an [OMP](https://openmemoryprotocol.org) (editors' draft v0.6) interchange export, and an OMP export is a `.mem` bundle — in both directions without loss:
+
+```swift
+try OMPAdapter.toOMP(bundle: bundleURL, outDir: ompDirURL)              // every record → one OMP memory (JSON body + body_schema), tombstones included
+try await OMPAdapter.fromOMP(ompDir: ompDirURL, outBundle: bundleURL)  // OMP memories back to their records; foreign ones become episodes
+```
+
+The mapping (identity, timestamps, provenance, evidence, links, tombstones) is documented in [`Sources/PortableMemory/Adapters/OMPAdapter.swift`](Sources/PortableMemory/Adapters/OMPAdapter.swift); [`Conformance/fixtures/omp/sample-1.2/`](Conformance/fixtures/omp/sample-1.2) is `sample-1.2.mem` as an OMP export, byte for byte — the Python SDK writes it and this SDK reproduces it.
 
 ## Deletion propagation — the trust core
 
@@ -153,7 +162,7 @@ Dependency-light (only [swift-crypto](https://github.com/apple/swift-crypto)), s
 
 | | |
 |---|---|
-| 📦 **`Sources/PortableMemory/`** | The Swift reference SDK — format types, DTOs, the `PortableMemoryStore` seam, `BundleExporter` / `BundleImporter` / `BundleValidator`, tombstones, and the mem0 adapter. |
+| 📦 **`Sources/PortableMemory/`** | The Swift reference SDK — format types, DTOs, the `PortableMemoryStore` seam, `BundleExporter` / `BundleImporter` / `BundleValidator`, tombstones, and the adapters (mem0, ChatGPT, Claude, transfer text, Open Memory Protocol). |
 | 📄 **[`Spec/portable-memory-spec.md`](Spec/portable-memory-spec.md)** | The language-neutral specification (v1.2). |
 | 🧬 **[`Schemas/`](Schemas)** | JSON Schemas — validate `manifest.json` and each record kind in **any** language, no SDK required. |
 | ✅ **[`Conformance/`](Conformance)** | The L0–L3 checklist, the deletion-propagation probe, and a sample `.mem` fixture. |
