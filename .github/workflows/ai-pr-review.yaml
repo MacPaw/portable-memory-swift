@@ -100,6 +100,9 @@ jobs:
           # `inputs.model` is empty on label- and comment-triggered runs; keep the literal fallback.
           model: ${{ inputs.model || 'claude-sonnet-5-5' }}
           dry_run: ${{ inputs.dry_run == true && '1' || '0' }}
-          # Submit an APPROVE / REQUEST_CHANGES decision rather than a plain comment, so the
-          # review can satisfy a required approval count once the PR has no findings.
-          reporter_use_decision: "true"
+          # Comment-only review. With "true" the reviewer submits APPROVE / REQUEST_CHANGES,
+          # and a github-actions[bot] APPROVE can satisfy the ruleset's one required approving
+          # review. This repository is public: the diff a contributor writes is part of the
+          # reviewer's input, so an AI decision must never stand in for the maintainer review
+          # GOVERNANCE promises. Keep "false" here.
+          reporter_use_decision: "false"
