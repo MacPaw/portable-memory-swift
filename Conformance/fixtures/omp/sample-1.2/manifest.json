@@ -1,0 +1,34 @@
+{
+  "exported_at": "2026-12-01T22:57:08Z",
+  "intent": "copy",
+  "media_types": [
+    "application/json"
+  ],
+  "origin": "portable-memory:portable-memory-fixture/1.2",
+  "portablememory.body_schema_base": "https://macpaw.github.io/portable-memory/schemas/",
+  "portablememory.bundle_digest": "aa8d8be6dd542591f8126c89b624be7dc1ee1890f3c7aff68996224fb2bdefb0",
+  "portablememory.checksums": "CHECKSUMS",
+  "portablememory.checksums_digest": "525a673275b40bc032416a2e2bbd1137e3f8bf4126f9e38a6887826d184d71dc",
+  "portablememory.conformance_level": "L2",
+  "portablememory.counts": {
+    "category": 1,
+    "context": 3,
+    "edge": 1,
+    "entity": 2,
+    "episode": 11,
+    "episodeLink": 1,
+    "fact": 2,
+    "factLink": 1,
+    "preference": 2
+  },
+  "portablememory.format": "1.2.0",
+  "portablememory.generator": "portable-memory-fixture/1.2",
+  "portablememory.memories": "memories.jsonl",
+  "portablememory.spec_url": "https://github.com/MacPaw/portable-memory/blob/main/Spec/portable-memory-spec.md",
+  "profiles": [
+    "minimal"
+  ],
+  "protocol_version": "0.6",
+  "selection": "snapshot",
+  "version_comparator": "integer"
+}
