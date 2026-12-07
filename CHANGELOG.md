@@ -6,6 +6,13 @@ independent of the on-disk **format** version (`format` in the manifest).
 
 ## [Unreleased]
 
+### Added
+
+- **Conformance** — `Conformance/fixtures/omp/sample-1.2/`: `sample-1.2.mem` as an Open Memory
+  Protocol (editors' draft v0.6) interchange export, shared with the Python SDK whose
+  `OMPAdapter` writes and reads it; the Swift adapter follows and must produce the same bytes.
+  Spec §12 gains the OMP prior-art entry.
+
 ## [0.4.0] - 2026-12-02
 
 Format **1.2.0**: foreign fields ride along on every record kind, and every claim can say how
