@@ -6,6 +6,14 @@ independent of the on-disk **format** version (`format` in the manifest).
 
 ## [Unreleased]
 
+### Added
+
+- **AI PR review lane** — `.github/workflows/ai-pr-review.yaml` runs MacPaw's SkyNet reviewer
+  (Claude) on request: the `✨ AI Review ✨` label on a pull request from a branch of this
+  repository, a `/skynet review` comment from a maintainer (also for forks), or a manual
+  dispatch. Repository context lives in `AGENTS.md`, review priorities in
+  `ai-rules/pr-review.md`; `.github/copilot-instructions.md` now points at both.
+
 ## [0.4.0] - 2026-12-02
 
 Format **1.2.0**: foreign fields ride along on every record kind, and every claim can say how

@@ -1,0 +1,105 @@
+name: AI PR Review
+
+# SkyNet — MacPaw's AI pull request review lane, run by the shared
+# `MacPaw/.github-private/.github/actions/pr-review` action (Claude).
+# Docs: https://github.com/MacPaw/.github-private/blob/main/.github/actions/pr-review/README.md
+#
+# How to ask for a review:
+#   - add the `✨ AI Review ✨` label to the pull request (remove and re-add it for a re-review), or
+#   - comment `/skynet review` on the pull request (maintainers and organisation members), or
+#   - run this workflow from the Actions tab with a PR number.
+#
+# Repository context comes from `AGENTS.md`; review priorities from `ai-rules/pr-review.md`.
+# The action reads both from the default branch, never from the pull request, so a PR
+# cannot rewrite the instructions its own review runs under.
+#
+# This repository is public, which shapes two choices below:
+#   - A `pull_request` run for a fork's pull request receives no secrets, so the review
+#     could not call the API. The label path therefore runs only for branches of this
+#     repository; for a fork's pull request a maintainer comments `/skynet review`, which
+#     runs in this repository's context with its secrets.
+#   - Jobs run on GitHub-hosted runners, as the rest of CI here does. The organisation's
+#     self-hosted pools serve private repositories and must never run a public
+#     repository's pull requests.
+#
+# The job-level `if` mirrors the action's own gate: only the trigger label, only a `/skynet`
+# comment from a member, or a manual dispatch start a runner. Any other label or comment is
+# skipped before a runner is billed. `opened` is deliberately absent: the action reviews on
+# the `labeled` event alone, so a PR opened with the label still gets reviewed by that event.
+#
+# Do NOT add `synchronize` to `pull_request.types`: it would start a paid review on every
+# push to every open pull request.
+
+on:
+  pull_request:
+    types: [labeled]
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: 'Pull request number to review'
+        required: true
+        type: string
+      model:
+        description: 'Claude model to review with'
+        required: false
+        type: choice
+        default: claude-sonnet-5-5
+        options:
+          - claude-sonnet-5-5
+          - claude-opus-5-5
+          - claude-sonnet-4-6
+      dry_run:
+        description: 'Review without posting comments (artifacts only)'
+        required: false
+        type: boolean
+        default: false
+
+# One review per pull request at a time; a second request while one is running
+# would pay for two reviews of nearly the same code.
+concurrency:
+  group: ai-pr-review-${{ github.event.pull_request.number || github.event.issue.number || inputs.pr_number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: AI PR Review
+    if: |
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.event_name == 'issue_comment' &&
+        github.event.issue.pull_request &&
+        startsWith(github.event.comment.body, '/skynet') &&
+        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
+      ) ||
+      (
+        github.event_name == 'pull_request' &&
+        github.event.label.name == '✨ AI Review ✨' &&
+        github.event.pull_request.head.repo.full_name == github.repository
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read # Read the diff, AGENTS.md and ai-rules/.
+      pull-requests: write # Post the review comments.
+      statuses: write # Report the review status on the commit.
+    steps:
+      - name: AI PR Review
+        # Pinned to a commit of the org's action rather than `@main`, so a push to that
+        # branch cannot change what runs here with the org API key. Bump the SHA to take a
+        # newer review tool; this pin carries PLATECO-15991 (pinned runtime downloads, the
+        # agent's settings, tools and token confined). The pin stops at the action's
+        # boundary: the action itself still calls its sibling `claude-telemetry@main` and
+        # `send-review-analytics@main`.
+        uses: MacPaw/.github-private/.github/actions/pr-review@25171780cc77ed9e1cb0d21e7cbdd0b94d1a42af # main @ 2026-12-03
+        with:
+          pr_number: ${{ inputs.pr_number }}
+          anthropic_api_key: ${{ secrets.ORG_ANTHROPIC_API_KEY_PR_REVIEWS }}
+          otel_basic_auth: ${{ secrets.ORG_OTLP_AI_BASIC_AUTH }}
+          # `inputs.model` is empty on label- and comment-triggered runs; keep the literal fallback.
+          model: ${{ inputs.model || 'claude-sonnet-5-5' }}
+          dry_run: ${{ inputs.dry_run == true && '1' || '0' }}
+          # Submit an APPROVE / REQUEST_CHANGES decision rather than a plain comment, so the
+          # review can satisfy a required approval count once the PR has no findings.
+          reporter_use_decision: "true"
