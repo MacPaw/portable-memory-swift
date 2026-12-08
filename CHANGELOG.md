@@ -8,10 +8,20 @@ independent of the on-disk **format** version (`format` in the manifest).
 
 ### Added
 
+- **Open Memory Protocol adapter** (`OMPAdapter.toOMP(bundle:outDir:origin:exportedAt:)`,
+  `fromOMP(ompDir:outBundle:generator:)`, `memoryObjects(bundle:)`, `ompChecksum(_:)`; reports
+  `OMPExportReport` / `OMPImportReport`, errors `OMPAdapterError`) — a `.mem` bundle as an OMP
+  editors'-draft-v0.6 interchange export and back, without loss, byte-identical to the Python
+  SDK's `portable_memory.adapters.omp`: every record is one OMP memory whose body is the record's
+  canonical line (`application/json` + `body_schema`), with identity, timestamps, provenance,
+  evidence, links and tombstones derived from the record; foreign OMP memories become episodes
+  that keep the whole object under `ext.omp` and re-export under their original `origin` +
+  `identifier`. The import side runs on a private in-memory store covering every kind.
 - **Conformance** — `Conformance/fixtures/omp/sample-1.2/`: `sample-1.2.mem` as an Open Memory
-  Protocol (editors' draft v0.6) interchange export, shared with the Python SDK whose
-  `OMPAdapter` writes and reads it; the Swift adapter follows and must produce the same bytes.
-  Spec §12 gains the OMP prior-art entry.
+  Protocol (editors' draft v0.6) interchange export, shared with the Python SDK. Both SDKs write
+  these exact bytes from `sample-1.2.mem` and read the directory back into a bundle whose
+  `items/` streams and `CHECKSUMS` equal the fixture's (`OMPAdapterTests`, mirroring the Python
+  suite). Spec §12 gains the OMP prior-art entry.
 
 ### Changed
 

@@ -47,9 +47,10 @@ text that ChatGPT, Claude and Gemini exchange (`mem paste`). Each adapter keeps 
 fields in namespaced `metadata` so a later export stays lossless.
 
 Two-way, with the [Open Memory Protocol](https://openmemoryprotocol.org) (editors' draft v0.6):
-`mem export --to omp` writes a bundle as an OMP interchange export (one OMP memory per
-record, the record as a JSON body with its schema named in `body_schema`; tombstones as OMP
-tombstone objects), and `mem ingest --from omp` reads an OMP export back — Portable Memory
-records to their kinds, any other memory to an episode that keeps the whole OMP object and
-goes back out under its original `origin` + `identifier`. Python SDK first; the Swift port
-follows. `Conformance/fixtures/omp/sample-1.2/` is the shared fixture.
+`mem export --to omp` (Python) and `OMPAdapter.toOMP` (Swift) write a bundle as an OMP interchange
+export (one OMP memory per record, the record as a JSON body with its schema named in
+`body_schema`; tombstones as OMP tombstone objects), and `mem ingest --from omp` /
+`OMPAdapter.fromOMP` read an OMP export back — Portable Memory records to their kinds, any other
+memory to an episode that keeps the whole OMP object and goes back out under its original
+`origin` + `identifier`. Both SDKs write and read the same bytes;
+`Conformance/fixtures/omp/sample-1.2/` is the shared fixture.
