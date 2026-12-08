@@ -13,6 +13,11 @@ independent of the on-disk **format** version (`format` in the manifest).
   `OMPAdapter` writes and reads it; the Swift adapter follows and must produce the same bytes.
   Spec §12 gains the OMP prior-art entry.
 
+### Changed
+
+- **Governance** — Oleksii Nezhyborets ([@nezhyborets](https://github.com/nezhyborets)) joins as the second
+  maintainer; see [`MAINTAINERS.md`](MAINTAINERS.md).
+
 ## [0.4.0] - 2026-12-02
 
 Format **1.2.0**: foreign fields ride along on every record kind, and every claim can say how
