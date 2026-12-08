@@ -6,6 +6,14 @@ independent of the on-disk **format** version (`format` in the manifest).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-08
+
+The Open Memory Protocol adapter: a `.mem` bundle as an OMP editors'-draft-v0.6 interchange
+export and back, without loss and byte-identical to the Python SDK, pinned by the shared fixture
+`Conformance/fixtures/omp/sample-1.2/`. A second maintainer joins. The on-disk format stays
+**1.2.0**: every 1.0, 1.1 and 1.2 bundle remains valid. RFC-0001 (scopes & visibility) stays
+Draft, targeted at format 1.3.
+
 ### Added
 
 - **Open Memory Protocol adapter** (`OMPAdapter.toOMP(bundle:outDir:origin:exportedAt:)`,
@@ -189,7 +197,8 @@ reference SDK.
   rejection, and a per-file size bound (`MemLimits`).
 - **CI** — `swift build` + `swift test` on macOS and Linux, plus a fixture-checksum check.
 
-[Unreleased]: https://github.com/MacPaw/portable-memory-swift/compare/0.4.0...HEAD
+[Unreleased]: https://github.com/MacPaw/portable-memory-swift/compare/0.5.0...HEAD
+[0.5.0]: https://github.com/MacPaw/portable-memory-swift/compare/0.4.0...0.5.0
 [0.4.0]: https://github.com/MacPaw/portable-memory-swift/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/MacPaw/portable-memory-swift/compare/0.2.0...0.3.0
 [0.2.0]: https://github.com/MacPaw/portable-memory-swift/compare/0.1.2...0.2.0
