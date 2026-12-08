@@ -40,10 +40,11 @@ implementation in any language is the contribution this project most needs — s
 
 ## Adapters shipped in the reference SDKs
 
-One-way ingest into `.mem`: mem0 exports, the ChatGPT data export (`conversations.json` and
-saved memories), Claude memory files, and the pasted memory-transfer text that ChatGPT, Claude
-and Gemini exchange (`mem paste`). Each adapter keeps the source's own fields in namespaced
-`metadata` so a later export stays lossless.
+Two-way for mem0 (`Mem0Adapter` ingest, `Mem0Writer` / `mem push --to mem0` push, `pip install
+"portable-memory[mem0]"`), and one-way ingest into `.mem` for the ChatGPT data export
+(`conversations.json` and saved memories), Claude memory files, and the pasted memory-transfer
+text that ChatGPT, Claude and Gemini exchange (`mem paste`). Each adapter keeps the source's own
+fields in namespaced `metadata` so a later export stays lossless.
 
 Two-way, with the [Open Memory Protocol](https://openmemoryprotocol.org) (editors' draft v0.6):
 `mem export --to omp` (Python) and `OMPAdapter.toOMP` (Swift) write a bundle as an OMP interchange
