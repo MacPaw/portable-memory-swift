@@ -80,6 +80,13 @@ by a `user:` principal, an edge and a fact are `inferred` by a `model:` principa
 fact names what it consolidated in `mergedFrom`. Both SDKs validate it, import it keeping every sidecar, and
 re-export byte-identical streams and `CHECKSUMS`; the manifest declares `ext:all-kinds`.
 
+`fixtures/omp/sample-1.2/` is `sample-1.2.mem` as an **Open Memory Protocol** (editors' draft
+v0.6) interchange export: `manifest.json`, `memories.jsonl` (one OMP memory per record, the
+record's canonical line as an `application/json` body with its `body_schema`; tombstones
+would come first) and `CHECKSUMS`. An implementation of the OMP adapter is parity-complete
+when it writes these exact bytes from `sample-1.2.mem` and reads the directory back into a
+bundle whose `items/` streams and `CHECKSUMS` equal `sample-1.2.mem`'s. Regenerate with
+`fixtures/generate_omp_sample.py`.
 
 ## Vectors
 

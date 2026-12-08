@@ -576,6 +576,16 @@ Portable Memory builds on, rather than replaces, existing work — and fills a s
   context sources. It is complementary: MCP moves context at call time; Portable Memory is
   the durable, on-disk *data format* for the memory itself. An MCP-based assistant can
   export/import its memory as a `.mem` bundle.
+- **Open Memory Protocol (OMP)** — an open protocol (AI Disclosures Project, with IBM and
+  Mozilla; editors' draft v0.6, November 2026) for *transporting* agent memory between
+  systems. Its unit is one generic memory object — metadata plus a body of any MIME type,
+  at any grain, the kind of memory carried in tags — with a runtime representation,
+  receipts, a federation binding and an audit profile. Portable Memory's unit is a typed
+  record with a schema per kind and bi-temporal fields. The two compose: a `.mem` bundle
+  is an OMP export in which every record is a memory with an `application/json` body and a
+  `body_schema` naming its kind, and an OMP export imports as a bundle (the reference SDKs
+  ship this adapter). OMP leaves the at-rest format, typed knowledge and conformance to
+  implementations; Portable Memory leaves the runtime and federation to them.
 - **Data-portability regimes** — GDPR Art. 20 (right to data portability) and Art. 17
   (erasure), and efforts like the Data Transfer Project, establish that users should be
   able to take their data elsewhere and have it deleted. Portable Memory is a concrete,

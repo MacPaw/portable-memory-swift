@@ -58,3 +58,28 @@ Signed-off-by: Your Name <you@example.com>
 
 By contributing, you agree your contributions are licensed under the repository's
 [MIT license](LICENSE).
+
+## Signed commits
+
+`main` in both reference-SDK repositories requires **verified commit signatures** (a repository
+ruleset), on top of the DCO sign-off above — `-s` adds the sign-off line, `-S` adds the
+signature, and they are independent. GitHub blocks the merge of a pull request that contains an
+unsigned commit, and a squash merge does not get around it, so sign before you push. SSH signing
+is the quickest setup: add your public key to GitHub as a *signing key* (Settings → SSH and GPG
+keys → New SSH key → key type **Signing Key**), then
+
+```bash
+git config gpg.format ssh
+git config user.signingkey ~/.ssh/id_ed25519.pub
+git config commit.gpgsign true
+```
+
+Already pushed unsigned commits? Rewrite them in place and force-push your branch:
+
+```bash
+git rebase --exec 'git commit --amend --no-edit -S' upstream/main
+git push --force-with-lease
+```
+
+If you leave *Allow edits by maintainers* on, a maintainer can also re-sign the commits for you;
+your authorship and sign-offs stay exactly as they are.

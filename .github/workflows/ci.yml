@@ -45,6 +45,12 @@ jobs:
     name: Conformance fixture checksums
     runs-on: ubuntu-latest
     steps:
+      - name: Start Wiz sensor
+        if: github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]'
+        continue-on-error: true
+        uses: wiz-sec-public/wiz-sensor-github-action@2fd38e4d101f185b1deb0c313c0adb0a7efdfe62 # v0.9.6
+        with:
+          token: ${{ secrets.WIZ_SENSOR_TOKEN }}
       - uses: actions/checkout@v4
       - name: Verify sample.mem CHECKSUMS
         working-directory: Conformance/fixtures/sample.mem
