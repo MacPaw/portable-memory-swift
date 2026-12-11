@@ -20,7 +20,7 @@ jobs:
         uses: wiz-sec-public/wiz-sensor-github-action@2fd38e4d101f185b1deb0c313c0adb0a7efdfe62 # v0.9.6
         with:
           token: ${{ secrets.WIZ_SENSOR_TOKEN }}
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0 # the whole history, so the base..head walk below is complete
       - name: Check the sign-off line

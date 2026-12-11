@@ -14,7 +14,7 @@ jobs:
     name: macOS (Swift)
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Swift version
         run: swift --version
       - name: Build
@@ -33,7 +33,7 @@ jobs:
         # toolchain to build; 6.1 is the effective minimum on Linux.
         swift: ["6.1", "latest"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Swift version
         run: swift --version
       - name: Build
@@ -51,7 +51,7 @@ jobs:
         uses: wiz-sec-public/wiz-sensor-github-action@2fd38e4d101f185b1deb0c313c0adb0a7efdfe62 # v0.9.6
         with:
           token: ${{ secrets.WIZ_SENSOR_TOKEN }}
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Verify sample.mem CHECKSUMS
         working-directory: Conformance/fixtures/sample.mem
         run: sha256sum -c CHECKSUMS
