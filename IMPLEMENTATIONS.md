@@ -31,9 +31,14 @@ are adopters of the SDK, not independent implementations of the format.
 
 ## Independent implementations
 
-None confirmed yet. Two exporters found in other open-source projects are under review with
-their authors and will be listed as soon as a real export of theirs validates; an independent
-implementation in any language is the contribution this project most needs — see
+None confirmed yet. Four exporters have been found in other open-source projects (last checked
+17 December 2026). One, a .NET library, reads and writes the format from the spec: a bundle
+rebuilt from its source passes the reference validator and importer, and it will be listed here
+once its author confirms a real export. The other three write this layout with a manifest of
+their own shape, which the reference validator rejects; the authors of the two that are
+maintained have been sent the exact differences. None is named until its author agrees.
+
+An independent implementation in any language is the contribution this project most needs — see
 [`CONTRIBUTING.md`](CONTRIBUTING.md). The language-neutral [`Spec/`](Spec) and
 [`Schemas/`](Schemas) are all an implementer needs; the fixtures in
 [`Conformance/fixtures/`](Conformance/fixtures) are the parity test.
