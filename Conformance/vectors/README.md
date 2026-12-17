@@ -63,3 +63,19 @@ them. Keep them ASCII / in-range where cross-impl byte-identity matters:
 `generate.py` (Python repo) rebuilds every file deterministically from the reference
 encoder and the fixed test seed. Re-run it after any change to the canonicalization rules,
 then confirm both SDK test suites stay green.
+
+## `manifest-diagnostics.json`
+
+`cases`, each with:
+
+| field | meaning |
+|---|---|
+| `name` | what the case pins |
+| `manifest` | the text of a `manifest.json` that does not parse |
+| `issues` | the issues `BundleValidator` reports for a bundle that holds only that manifest |
+
+These pin the **wording of the reference validators**, not the format: both SDKs name every
+missing, mistyped or out-of-range manifest field in the same words, so a person or a tool reads
+the same thing whichever SDK ran. Every issue starts with `manifest.json does not parse`. Another
+implementation is free to word its own errors; the cases are still a list of what a validator
+should catch (spec §3), and two of them are manifest shapes found in other projects' exporters.
