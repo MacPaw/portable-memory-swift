@@ -25,13 +25,17 @@ jobs:
   linux:
     name: Linux (Swift ${{ matrix.swift }})
     runs-on: ubuntu-latest
-    container: swift:${{ matrix.swift }}
+    container: ${{ matrix.image }}
     strategy:
       fail-fast: false
       matrix:
         # swift-crypto pulls swift-asn1, which currently requires the Swift 6.1
         # toolchain to build; 6.1 is the effective minimum on Linux.
-        swift: ["6.1", "latest"]
+        include:
+          - swift: "6.1.3"
+            image: swift:6.1.3@sha256:2f011429ef0f255f22fab7f0860c613a669b7d770ac69d2477c8d76df724288e
+          - swift: "6.4.4"
+            image: swift:6.4.4@sha256:59c13ac6d7906b5e6ce9a8c2173c561ff8e21b9a0da3273a4953d880b3c89b1e
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Swift version
