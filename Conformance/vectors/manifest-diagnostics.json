@@ -1,0 +1,98 @@
+{
+  "description": "Manifests that do not parse, and the issues the reference validators report for a bundle that holds only that manifest.json (spec §3). Every issue starts with \"manifest.json does not parse\".",
+  "cases": [
+    {
+      "name": "not JSON",
+      "manifest": "{\"format\": \"1.2.0\",",
+      "issues": [
+        "manifest.json does not parse: not valid JSON"
+      ]
+    },
+    {
+      "name": "an array at the top level",
+      "manifest": "[]",
+      "issues": [
+        "manifest.json does not parse: the top level must be a JSON object"
+      ]
+    },
+    {
+      "name": "an empty object: every required field is named, in spec order",
+      "manifest": "{}",
+      "issues": [
+        "manifest.json does not parse: missing required field(s): format, generator, conformanceLevel, createdAt, exportMode, schemaVersion, embeddingModel, embeddingDim, embeddingsIncluded, capabilities, counts, files"
+      ]
+    },
+    {
+      "name": "a null counts as missing",
+      "manifest": "{\"format\":\"1.2.0\",\"generator\":null,\"conformanceLevel\":\"L0\",\"createdAt\":\"2026-06-30T00:00:00Z\",\"exportMode\":\"full\",\"schemaVersion\":1,\"embeddingModel\":\"\",\"embeddingDim\":0,\"embeddingsIncluded\":false,\"capabilities\":[],\"counts\":{},\"files\":[]}",
+      "issues": [
+        "manifest.json does not parse: missing required field(s): generator"
+      ]
+    },
+    {
+      "name": "a name where the format version belongs (a shape seen in other exporters)",
+      "manifest": "{\"format\":\"portable-memory\",\"version\":\"1.0\",\"created_at\":\"2026-11-02T10:00:00+00:00\",\"counts\":{\"memories\":1},\"kinds\":[\"fact\"]}",
+      "issues": [
+        "manifest.json does not parse: missing required field(s): generator, conformanceLevel, createdAt, exportMode, schemaVersion, embeddingModel, embeddingDim, embeddingsIncluded, capabilities, files",
+        "manifest.json does not parse: `format` must be the semver of the on-disk format, for example \"1.2.0\" (found \"portable-memory\")"
+      ]
+    },
+    {
+      "name": "the version in a field of its own (another shape seen in other exporters)",
+      "manifest": "{\"format\":\"mem\",\"format_version\":\"1.2.0\",\"created\":\"2026-12-07T09:00:00+00:00\",\"counts\":{\"items\":1,\"tombstones\":1},\"exporter\":{\"name\":\"example\",\"version\":\"1.0\"}}",
+      "issues": [
+        "manifest.json does not parse: missing required field(s): generator, conformanceLevel, createdAt, exportMode, schemaVersion, embeddingModel, embeddingDim, embeddingsIncluded, capabilities, files",
+        "manifest.json does not parse: `format` must be the semver of the on-disk format, for example \"1.2.0\" (found \"mem\")"
+      ]
+    },
+    {
+      "name": "fields of the wrong JSON type, reported in spec order",
+      "manifest": "{\"format\":\"1.2.0\",\"generator\":7,\"conformanceLevel\":\"L0\",\"createdAt\":\"2026-06-30T00:00:00Z\",\"exportMode\":\"full\",\"schemaVersion\":\"12\",\"embeddingModel\":\"\",\"embeddingDim\":0.5,\"embeddingsIncluded\":0,\"capabilities\":\"tombstones\",\"counts\":{\"episode\":\"1\"},\"files\":[{\"path\":\"items/episode.jsonl\"}]}",
+      "issues": [
+        "manifest.json does not parse: `generator` must be a string",
+        "manifest.json does not parse: `schemaVersion` must be an integer",
+        "manifest.json does not parse: `embeddingDim` must be an integer",
+        "manifest.json does not parse: `embeddingsIncluded` must be a boolean",
+        "manifest.json does not parse: `capabilities` must be an array of strings",
+        "manifest.json does not parse: `counts` must be an object of integer counts",
+        "manifest.json does not parse: `files` must be an array of {path, sha256, bytes} entries"
+      ]
+    },
+    {
+      "name": "values outside what the spec allows",
+      "manifest": "{\"format\":\"1.2.0\",\"generator\":\"vectors/1.0\",\"conformanceLevel\":\"L5\",\"createdAt\":\"yesterday\",\"exportMode\":\"partial\",\"schemaVersion\":1,\"embeddingModel\":\"\",\"embeddingDim\":0,\"embeddingsIncluded\":false,\"capabilities\":[],\"counts\":{},\"files\":[]}",
+      "issues": [
+        "manifest.json does not parse: `conformanceLevel` must be one of L0, L1, L2, L3 (found \"L5\")",
+        "manifest.json does not parse: `createdAt` must be an RFC 3339 timestamp, for example \"2026-06-30T00:00:00Z\" (found \"yesterday\")",
+        "manifest.json does not parse: `exportMode` must be \"full\" or \"incremental\" (found \"partial\")"
+      ]
+    },
+    {
+      "name": "optional fields are checked too",
+      "manifest": "{\"format\":\"1.2.0\",\"generator\":\"vectors/1.0\",\"conformanceLevel\":\"L0\",\"createdAt\":\"2026-06-30T00:00:00Z\",\"exportMode\":\"full\",\"schemaVersion\":1,\"embeddingModel\":\"\",\"embeddingDim\":0,\"embeddingsIncluded\":false,\"capabilities\":[],\"counts\":{},\"files\":[],\"since\":\"soon\",\"specURL\":1,\"coverage\":\"2026\",\"scopes\":\"ctx_a\",\"bundleDigest\":5}",
+      "issues": [
+        "manifest.json does not parse: `since` must be an RFC 3339 timestamp, for example \"2026-06-30T00:00:00Z\" (found \"soon\")",
+        "manifest.json does not parse: `specURL` must be a string",
+        "manifest.json does not parse: `coverage` must be an object with RFC 3339 `from` and `to`",
+        "manifest.json does not parse: `scopes` must be an array of strings",
+        "manifest.json does not parse: `bundleDigest` must be a string"
+      ]
+    },
+    {
+      "name": "missing fields and wrong fields are reported together",
+      "manifest": "{\"format\":\"1.2.0\",\"generator\":\"vectors/1.0\",\"conformanceLevel\":\"gold\",\"createdAt\":\"2026-06-30T00:00:00Z\",\"exportMode\":\"full\",\"schemaVersion\":1,\"embeddingModel\":\"\",\"embeddingDim\":0,\"embeddingsIncluded\":false,\"capabilities\":[]}",
+      "issues": [
+        "manifest.json does not parse: missing required field(s): counts, files",
+        "manifest.json does not parse: `conformanceLevel` must be one of L0, L1, L2, L3 (found \"gold\")"
+      ]
+    },
+    {
+      "name": "an offending value is shown up to 40 characters",
+      "manifest": "{\"format\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"generator\":\"vectors/1.0\",\"conformanceLevel\":\"L0\",\"createdAt\":\"2026-06-30T00:00:00Z\",\"exportMode\":\"full\",\"schemaVersion\":1,\"embeddingModel\":\"\",\"embeddingDim\":0,\"embeddingsIncluded\":false,\"capabilities\":[],\"counts\":{}}",
+      "issues": [
+        "manifest.json does not parse: missing required field(s): files",
+        "manifest.json does not parse: `format` must be the semver of the on-disk format, for example \"1.2.0\" (found \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…\")"
+      ]
+    }
+  ]
+}

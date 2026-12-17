@@ -23,7 +23,9 @@ public struct BundleValidator: Sendable {
             return Result(manifest: nil, issues: ["manifest.json missing"])
         }
         guard let manifest = try? MemCodec.decoder.decode(MemManifest.self, from: mData) else {
-            return Result(manifest: nil, issues: ["manifest.json does not parse"])
+            // The issues name what is wrong (missing, mistyped or out-of-range fields), each
+            // starting with "manifest.json does not parse"; the Python SDK reports the same text.
+            return Result(manifest: nil, issues: ManifestDiagnostics.issues(for: mData))
         }
         if manifest.format.split(separator: ".").first != MemFormat.version.split(separator: ".").first {
             issues.append("major format mismatch: bundle \(manifest.format) vs reader \(MemFormat.version)")
