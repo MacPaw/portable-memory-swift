@@ -1,14 +1,21 @@
 {
   "exported_at": "2026-12-01T22:57:08Z",
+  "files": [
+    {
+      "checksum": "sha256:3309ea3079a4e4dd59a86c73cdd625baa7cb305ecf3e2e140fe4edfb91886e26",
+      "count": 24,
+      "kind": "memories",
+      "path": "memories.jsonl"
+    }
+  ],
   "intent": "copy",
   "media_types": [
     "application/json"
   ],
-  "origin": "portable-memory:portable-memory-fixture/1.2",
+  "origin": "store:473614d5-701a-50bb-9c0d-91b59f5b026a",
+  "origin_name": "portable-memory-fixture/1.2",
   "portablememory.body_schema_base": "https://macpaw.github.io/portable-memory/schemas/",
   "portablememory.bundle_digest": "aa8d8be6dd542591f8126c89b624be7dc1ee1890f3c7aff68996224fb2bdefb0",
-  "portablememory.checksums": "CHECKSUMS",
-  "portablememory.checksums_digest": "525a673275b40bc032416a2e2bbd1137e3f8bf4126f9e38a6887826d184d71dc",
   "portablememory.conformance_level": "L2",
   "portablememory.counts": {
     "category": 1,
@@ -23,12 +30,10 @@
   },
   "portablememory.format": "1.2.0",
   "portablememory.generator": "portable-memory-fixture/1.2",
-  "portablememory.memories": "memories.jsonl",
   "portablememory.spec_url": "https://github.com/MacPaw/portable-memory/blob/main/Spec/portable-memory-spec.md",
   "profiles": [
     "minimal"
   ],
-  "protocol_version": "0.6",
-  "selection": "snapshot",
-  "version_comparator": "integer"
+  "protocol_version": "0.6.1",
+  "selection": "snapshot"
 }

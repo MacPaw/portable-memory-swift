@@ -1,56 +1,65 @@
+import Crypto
 import Foundation
 
-// MARK: - Open Memory Protocol (OMP) adapter — a `.mem` bundle as an OMP interchange export,
-// and an OMP export as a `.mem` bundle.
+// MARK: - Open Memory Protocol (OMP) adapter: a `.mem` bundle as an OMP export, and an OMP
+// export as a `.mem` bundle.
 //
-// OMP (https://openmemoryprotocol.org, editors' draft v0.6 of 2026-11-09) is a protocol for
-// moving memory between agent systems. Its unit is one generic **memory object**: a rigorous
-// metadata schema plus an opaque body of any MIME type. Portable Memory's unit is a typed
-// record (episode, entity, edge, fact, …) with a JSON Schema per kind. The two fit together
-// without loss:
+// OMP (https://openmemoryprotocol.org, editors' draft v0.6.1 of 2026-11-25) is a protocol for
+// moving memory between agent systems. Its unit is one generic **memory object**: a metadata
+// schema plus an opaque body of any media type. Portable Memory's unit is a typed record
+// (episode, entity, edge, fact, ...) with a JSON Schema per kind. The two fit together without
+// loss:
 //
-//   • `.mem` → OMP. Every record of every kind becomes one OMP memory whose `body` is the
+//   • `.mem` to OMP. Every record of every kind becomes one OMP memory whose `body` is the
 //     record's canonical bundle line under `media_type: application/json` and whose
-//     `body_schema` names the kind's JSON Schema — so an OMP receiver that does not know the
-//     kind still carries it intact, and one that does can decode it. The OMP-level fields are
-//     *derived* from the record (identity, timestamps, tags, provenance, evidence, links), so
-//     a reader that only speaks OMP still sees who stands behind a claim, what it rests on and
-//     what it supersedes. Tombstones travel as OMP tombstone objects (anti-resurrection).
-//   • OMP → `.mem`. A memory that carries a Portable Memory `body_schema` is decoded back into
-//     its native record, foreign body fields included (`ext`, RFC-0002); any other memory — a
-//     markdown note, a claim, a document — becomes an **episode** whose `details` is the body,
-//     with the memory's own provenance mapped onto RFC-0003's `claimClass` / `assertedBy` and
-//     the whole OMP object kept under `ext.omp` so a later export restores it under its
-//     original `origin` + `identifier` (OMP I-8). OMP tombstones become Portable Memory
-//     tombstones and are applied before any record.
+//     `body_schema` names the kind's JSON Schema. A receiver that does not know the kind still
+//     carries it intact, and one that does can decode it. The OMP fields are *derived* from the
+//     record (identity, timestamps, tags, provenance, links), so a reader that only speaks OMP
+//     still sees who stands behind a claim, what it rests on and what it supersedes. Tombstones
+//     travel as OMP tombstone records (section 3.3.4), so nothing deleted comes back.
+//   • OMP to `.mem`. A memory that carries a Portable Memory `body_schema` is decoded back into
+//     its native record, foreign body fields included (`ext`, RFC-0002). Any other memory (a
+//     markdown note, a claim, a document) becomes an **episode** whose `details` is the body,
+//     with the memory's provenance mapped onto RFC-0003's `claimClass` / `assertedBy` and the
+//     whole OMP object kept under `ext.omp`, so a later export restores it under its original
+//     `origin`, `identifier` and `rev`. OMP tombstones become Portable Memory tombstones and
+//     apply before any record. Both export forms of v0.6.1 are read (bundle and inline), and so
+//     is the v0.6 layout this adapter wrote before.
 //
 // Shape decisions, in the order a reviewer will ask about them:
 //
-//   • `identifier` is `<kind>:<id>` — unique within an export even if two kinds share an id
-//     string, and reversible. Id-less kinds use the RFC-0002 sidecar key (the SHA-256 of the
-//     canonical native line). Tombstones use the target's pair.
+//   • `identifier` MUST be a lowercase UUID. A record's is the name-based UUID (RFC 9562,
+//     version 5) of `<kind>:<id>` in the Portable Memory namespace (`uuidNamespace`), so it is
+//     the same on every export and in both SDKs; `portablememory.id` keeps `<kind>:<id>`.
+//     Id-less kinds use the RFC-0002 sidecar key (the SHA-256 of the canonical native line).
+//   • `rev` is the first 16 hex digits of the memory's `checksum`: the same content always has
+//     the same `rev`, and a changed record gets a new one.
+//   • `checksum` follows section 1.2 (identifier, version, created_at, updated_at and
+//     media_type, each followed by `0x0A`, then the body bytes; `sha256:<hex>`).
 //   • `created_at` is when the Portable Memory system recorded the record (`ingestionTime`,
 //     `createdAt`, `updatedAt` for entities); records with no timestamp of their own take the
 //     bundle's `createdAt`. `valid_from` / `valid_until` carry the bi-temporal `eventTime` /
 //     `tValidFrom` / `tValidTo`.
-//   • `checksum` follows the v0.6 proposal U-1 (identifier, version, created_at, updated_at
-//     and media_type each followed by `0x0A`, then the body bytes; `sha256:<hex>`).
-//   • `provenance` is one contributor built from `assertedBy` (`user:` → human, `agent:` and
-//     `model:` → agent, `system:` → system); `claimClass` chooses the evidence `relation`
-//     (asserted → stated, observed, inferred, merged → derived) and rides along as the tag
-//     `claim:<class>`. `mergedFrom` becomes `derived_from` links; `supersededBy` becomes a
-//     `supersedes` link on the superseding record when it is in the same export.
-//   • The kind of memory travels in `tags` (`kind:<kind>`), as v0.6 wants, never in
-//     `media_type`.
-//   • The export is a directory: `manifest.json` (the fields v0.6 §3.5.1 depends on, plus
-//     `portablememory.*` extension fields), `memories.jsonl` (one memory per line, tombstones
-//     first) and `CHECKSUMS` (`sha256sum` format over the data files, hashed into
-//     `manifest.json` as `portablememory.checksums_digest`).
+//   • `provenance` is one contributor built from `assertedBy` (`user:` is human, `agent:` and
+//     `model:` are agents, `system:` is a system). What a fact or an edge rests on is a
+//     `supported_by` link per evidence episode, with `claimClass` as the link's
+//     `portablememory.relation` (asserted: stated, observed, inferred, merged: derived) and as
+//     the tag `claim:<class>`. `mergedFrom` becomes `derived_from` links; `supersededBy`
+//     becomes a `supersedes` link on the superseding record. A link to a record that is not in
+//     the export says `dangling: true` (section 4.3).
+//   • The kind travels in `tags` (`kind:<kind>`), never in `media_type`.
+//   • `origin` names a store, never a product (section 4.1). Pass the store's own
+//     `store:<uuid>`; without one the adapter derives one from the bundle's generator and says
+//     so in the report, because two stores of one product would then share it.
+//   • The export is a bundle directory: `manifest.json` listing its record files in `files`
+//     (path, kind, count and checksum each), `tombstones.jsonl` first when there are any, then
+//     `memories.jsonl`.
 //
 // Adapters in this SDK are otherwise pure functions over bytes; this one reads and writes
-// directories because both formats are directories. It validates the bundle before reading it
-// and verifies `CHECKSUMS` before importing an OMP export. Byte-identical to the Python SDK's
-// `portable_memory.adapters.omp` (`Conformance/fixtures/omp/sample-1.2/` is the proof).
+// directories because both formats are directories. It validates the bundle before reading it,
+// and checks every listed file's count and checksum before importing an OMP export.
+// Byte-identical to the Python SDK's `portable_memory.adapters.omp`
+// (`Conformance/fixtures/omp/sample-1.2/` is the proof).
 
 /// What `OMPAdapter.toOMP` wrote.
 public struct OMPExportReport: Sendable {
@@ -59,12 +68,12 @@ public struct OMPExportReport: Sendable {
     public var memories: Int
     public var tombstones: Int
     public var counts: [String: Int]
-    public var checksumsDigest: String
+    public var warnings: [String]
 
     public init(outDir: URL, origin: String, memories: Int = 0, tombstones: Int = 0,
-                counts: [String: Int] = [:], checksumsDigest: String = "") {
+                counts: [String: Int] = [:], warnings: [String] = []) {
         self.outDir = outDir; self.origin = origin; self.memories = memories
-        self.tombstones = tombstones; self.counts = counts; self.checksumsDigest = checksumsDigest
+        self.tombstones = tombstones; self.counts = counts; self.warnings = warnings
     }
 }
 
@@ -72,144 +81,206 @@ public struct OMPExportReport: Sendable {
 public struct OMPImportReport: Sendable {
     public var outDir: URL
     public var origin: String?
+    /// `bundle` or `inline` (v0.6.1), or `v0.6` for the layout this adapter wrote before.
+    public var form: String
+    public var protocolVersion: String?
     public var native: [String: Int]      // kind → records decoded back
     public var foreign: Int               // memories mapped onto episodes
     public var passthrough: Int
     public var tombstones: Int
     public var warnings: [String]
 
-    public init(outDir: URL, origin: String? = nil, native: [String: Int] = [:], foreign: Int = 0,
-                passthrough: Int = 0, tombstones: Int = 0, warnings: [String] = []) {
-        self.outDir = outDir; self.origin = origin; self.native = native; self.foreign = foreign
-        self.passthrough = passthrough; self.tombstones = tombstones; self.warnings = warnings
+    public init(outDir: URL, origin: String? = nil, form: String = "bundle", protocolVersion: String? = nil,
+                native: [String: Int] = [:], foreign: Int = 0, passthrough: Int = 0, tombstones: Int = 0,
+                warnings: [String] = []) {
+        self.outDir = outDir; self.origin = origin; self.form = form; self.protocolVersion = protocolVersion
+        self.native = native; self.foreign = foreign; self.passthrough = passthrough
+        self.tombstones = tombstones; self.warnings = warnings
     }
 }
 
 public enum OMPAdapterError: Error, CustomStringConvertible, Sendable {
     case bundleInvalid([String])
     case manifestNotAnObject
+    case notAnObject(String)
     case noMemoriesFile(URL, tried: [String])
     case notMemoryObjects(String)
     case malformedJSON(String)
     case checksumMismatch(String)
+    case countMismatch(path: String, declared: Int, found: Int)
+    case badFileEntry(String)
+    case fileOutsideExport(String)
+    case missingFile(String)
     case fileTooLarge(String)
 
     public var description: String {
         switch self {
         case .bundleInvalid(let issues): return "bundle fails validation: " + issues.joined(separator: "; ")
         case .manifestNotAnObject: return "\(OMPAdapter.manifestFile) is not a JSON object"
+        case .notAnObject(let name): return "\(name) is not a JSON object"
         case .noMemoriesFile(let dir, let tried):
             return "no memories file found under \(dir.path) (tried \(tried.joined(separator: ", ")))"
-        case .notMemoryObjects(let name): return "\(name): expected memory objects"
+        case .notMemoryObjects(let name): return "\(name): expected JSON objects"
         case .malformedJSON(let what): return "\(what): not valid JSON"
-        case .checksumMismatch(let name): return "checksum mismatch for \(name) — the OMP export is corrupt"
+        case .checksumMismatch(let name): return "checksum mismatch for \(name): the OMP export is corrupt"
+        case .countMismatch(let path, let declared, let found):
+            return "\(path) holds \(found) records, the manifest says \(declared)"
+        case .badFileEntry(let why): return "\(OMPAdapter.manifestFile): \(why)"
+        case .fileOutsideExport(let path): return "the manifest names a file outside the export: \(path)"
+        case .missingFile(let path): return "the manifest lists \(path), which is not in the export"
         case .fileTooLarge(let name): return "\(name) exceeds the \(MemLimits.maxFileBytes)-byte limit"
         }
     }
 }
 
-/// Two-way mapping between `.mem` bundles and OMP v0.6 interchange exports. Mirrors the Python
-/// SDK's `OMPAdapter` name for name and byte for byte.
+/// Two-way mapping between `.mem` bundles and OMP v0.6.1 exports. Mirrors the Python SDK's
+/// `OMPAdapter` name for name and byte for byte.
 public enum OMPAdapter {
-    /// The OMP editors' draft this adapter writes and reads.
-    public static let protocolVersion = "0.6"
+    /// The OMP editors' draft this adapter writes.
+    public static let protocolVersion = "0.6.1"
     /// `body_schema` prefix: the `$id` of every `Schemas/<kind>.schema.json`.
     public static let schemaBase = "https://macpaw.github.io/portable-memory/schemas/"
+    /// Namespace of every name-based UUID this adapter derives (RFC 9562 version 5 of the
+    /// Portable Memory home page in the URL namespace).
+    public static let uuidNamespace = uuidV5(namespace: UUID(uuidString: "6ba7b811-9dad-11d1-80b4-00c04fd430c8")!,
+                                             name: "https://macpaw.github.io/portable-memory/")
     public static let memoriesFile = "memories.jsonl"
+    public static let tombstonesFile = "tombstones.jsonl"
     public static let manifestFile = "manifest.json"
+    /// The v0.6 layout's integrity file, still read on import.
     public static let checksumsFile = "CHECKSUMS"
-    /// Extension-field prefix (v0.6 I-21: dot-separated, names the defining system).
+    /// Extension-field prefix (dot-separated, names the defining system).
     public static let extensionPrefix = "portablememory."
+    /// The extension field that keeps a record's `<kind>:<id>`.
+    public static let extensionID = extensionPrefix + "id"
     /// The `ext` key under which a foreign OMP memory keeps its original object on an episode.
     public static let extOMP = "omp"
 
     static let jsonMediaType = "application/json"
-    static let textMediaType = "text/plain"
     static let schemaSuffix = ".schema.json"
 
-    /// RFC-0003 `claimClass` → OMP evidence `relation` (U-2).
+    /// RFC-0003 `claimClass` → the `portablememory.relation` of a `supported_by` link.
     static let relation: [String: String] = [
         ClaimClass.asserted: "stated", ClaimClass.observed: "observed",
         ClaimClass.inferred: "inferred", ClaimClass.merged: "derived",
     ]
-    /// OMP evidence `relation` → RFC-0003 `claimClass`.
+    /// Link relation → RFC-0003 `claimClass`.
     static let claim: [String: String] = Dictionary(uniqueKeysWithValues: relation.map { ($0.value, $0.key) })
     /// RFC-0003 principal type → OMP contributor `kind`.
     static let contributorKind = ["user": "human", "agent": "agent", "model": "agent", "system": "system"]
     /// OMP contributor `kind` → RFC-0003 principal type.
     static let principalType = ["human": "user", "agent": "agent", "system": "system"]
-    /// v0.6 U-10 tombstone `reason` vocabulary (closed; no free text).
+    /// Tombstone `reason` vocabulary (section 3.3.4; closed, no free text).
     static let tombstoneReasons: Set<String> = ["user_request", "legal", "retention_expiry", "error"]
+
+    // MARK: - Identity
+
+    /// The OMP `identifier` for a Portable Memory name such as `fact:fact_1`: the name itself
+    /// when it already is a lowercase UUID, else its version 5 UUID in `uuidNamespace`. The same
+    /// name always gives the same identifier.
+    public static func ompIdentifier(_ name: String) -> String {
+        isLowercaseUUID(name) ? name : uuidV5(namespace: uuidNamespace, name: name).uuidString.lowercased()
+    }
+
+    /// `store:<uuid>` derived from a bundle's generator, for a caller that names no store. Two
+    /// stores of the same product get the same value, which section 4.1 forbids, so a caller
+    /// with a real store id should pass that instead.
+    public static func derivedOrigin(generator: String) -> String {
+        "store:" + uuidV5(namespace: uuidNamespace, name: "origin:" + generator).uuidString.lowercased()
+    }
+
+    static func isLowercaseUUID(_ text: String) -> Bool {
+        UUID(uuidString: text)?.uuidString.lowercased() == text
+    }
+
+    /// RFC 9562 version 5: SHA-1 of the namespace bytes and the UTF-8 name, version and variant
+    /// bits set.
+    static func uuidV5(namespace: UUID, name: String) -> UUID {
+        var bytes = withUnsafeBytes(of: namespace.uuid) { Array($0) }
+        bytes.append(contentsOf: Array(name.utf8))
+        var d = Array(Insecure.SHA1.hash(data: bytes).prefix(16))
+        d[6] = (d[6] & 0x0F) | 0x50
+        d[8] = (d[8] & 0x3F) | 0x80
+        return UUID(uuid: (d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7],
+                           d[8], d[9], d[10], d[11], d[12], d[13], d[14], d[15]))
+    }
 
     // MARK: - `.mem` → OMP
 
-    /// Write the bundle at `bundle` as an OMP export under `outDir`.
+    /// Write the bundle at `bundle` as an OMP export (bundle form) under `outDir`.
     ///
-    /// `origin` names the exporting store (OMP's half of a memory's global key); the default is
-    /// `portable-memory:<generator>`. `exportedAt` defaults to the bundle's own `createdAt`, so
-    /// the same bundle always yields the same export.
+    /// `origin` names the exporting store, OMP's half of a memory's global key: pass the
+    /// store's own `store:<uuid>`. Without one, it is derived from the bundle's generator
+    /// (`derivedOrigin`) and the report carries a warning. `exportedAt` defaults to the bundle's
+    /// own `createdAt`, so the same bundle always gives the same export.
     @discardableResult
     public static func toOMP(bundle: URL, outDir: URL, origin: String? = nil,
                              exportedAt: Date? = nil) throws -> OMPExportReport {
         let result = BundleValidator().validate(bundle: bundle)
         guard result.ok, let manifest = result.manifest else { throw OMPAdapterError.bundleInvalid(result.issues) }
-        let origin = origin ?? "portable-memory:\(manifest.generator)"
+        var warnings: [String] = []
+        let storeOrigin: String
+        if let origin, !origin.isEmpty {
+            storeOrigin = origin
+        } else {
+            storeOrigin = derivedOrigin(generator: manifest.generator)
+            warnings.append("origin was derived from the generator name \"\(manifest.generator)\"; "
+                            + "pass the store's own origin so two stores of one product do not collide")
+        }
         let stamp = MemDate.format(exportedAt ?? manifest.createdAt)
 
-        let (memories, counts) = try memoryObjects(bundle: bundle, manifest: manifest, origin: origin)
-        let lines = memories.isEmpty ? Data()
-            : Data((try memories.map { try canonicalLine($0) }.joined(separator: "\n") + "\n").utf8)
-        let checksums = Data("\(Hashing.sha256Hex(lines))  \(memoriesFile)\n".utf8)
+        let (memories, tombstones, counts) = try memoryObjects(bundle: bundle, manifest: manifest, origin: storeOrigin)
+        try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
+        var files: [JSONValue] = []
+        // Tombstones first, so a receiver that applies files in order never restores a memory.
+        if !tombstones.isEmpty {
+            files.append(try writeRecords(tombstones, kind: "tombstones", to: outDir.appendingPathComponent(tombstonesFile)))
+        }
+        files.append(try writeRecords(memories, kind: "memories", to: outDir.appendingPathComponent(memoriesFile)))
+
         let mediaTypes = Set(memories.compactMap { $0["media_type"]?.stringValue }).sorted(by: codePointLess)
         var omp: [String: JSONValue] = [
             "protocol_version": .string(protocolVersion),
-            "origin": .string(origin),
+            "origin": .string(storeOrigin),
+            "origin_name": .string(manifest.generator),
             "exported_at": .string(stamp),
             "profiles": .array([.string("minimal")]),
             "selection": .string(manifest.exportMode == .full ? "snapshot" : "selection"),
             "intent": .string("copy"),
             "media_types": .array(mediaTypes.map(JSONValue.string)),
-            "version_comparator": .string("integer"),
+            "files": .array(files),
             extensionPrefix + "format": .string(manifest.format),
             extensionPrefix + "generator": .string(manifest.generator),
             extensionPrefix + "conformance_level": .string(manifest.conformanceLevel.rawValue),
             extensionPrefix + "counts": .object(counts.mapValues(JSONValue.int)),
-            extensionPrefix + "memories": .string(memoriesFile),
-            extensionPrefix + "checksums": .string(checksumsFile),
-            extensionPrefix + "checksums_digest": .string(Hashing.sha256Hex(checksums)),
             extensionPrefix + "body_schema_base": .string(schemaBase),
         ]
         if let specURL = manifest.specURL, !specURL.isEmpty { omp[extensionPrefix + "spec_url"] = .string(specURL) }
         if let digest = manifest.bundleDigest, !digest.isEmpty { omp[extensionPrefix + "bundle_digest"] = .string(digest) }
         if let since = manifest.since { omp[extensionPrefix + "since"] = .string(MemDate.format(since)) }
 
-        try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
-        try lines.write(to: outDir.appendingPathComponent(memoriesFile))
-        try checksums.write(to: outDir.appendingPathComponent(checksumsFile))
         // Python writes the manifest with `json.dumps(indent=2, sort_keys=True)`; the same shape here.
         try Data((prettyJSON(.object(omp), indent: 0) + "\n").utf8).write(to: outDir.appendingPathComponent(manifestFile))
-        return OMPExportReport(outDir: outDir, origin: origin, memories: memories.count,
-                               tombstones: counts["tombstone"] ?? 0, counts: counts,
-                               checksumsDigest: Hashing.sha256Hex(checksums))
+        return OMPExportReport(outDir: outDir, origin: storeOrigin, memories: memories.count,
+                               tombstones: tombstones.count, counts: counts, warnings: warnings)
     }
 
-    /// The OMP memory objects of a bundle (tombstones first, then kinds in import order, each
-    /// in bundle line order) and a count per kind. Pure apart from reading the bundle's files;
-    /// the bundle is assumed valid (see `toOMP`).
-    public static func memoryObjects(bundle: URL, manifest: MemManifest? = nil,
-                                     origin: String? = nil) throws -> (memories: [[String: JSONValue]], counts: [String: Int]) {
+    /// The OMP memory objects of a bundle (kinds in import order, each in bundle line order),
+    /// its tombstone records (in bundle order) and a count per kind. Pure apart from reading the
+    /// bundle's files; the bundle is assumed valid (see `toOMP`).
+    public static func memoryObjects(bundle: URL, manifest: MemManifest? = nil, origin: String? = nil) throws
+        -> (memories: [[String: JSONValue]], tombstones: [[String: JSONValue]], counts: [String: Int]) {
         let manifest = try manifest ?? MemCodec.decoder.decode(
             MemManifest.self, from: Data(contentsOf: bundle.appendingPathComponent("manifest.json")))
-        let origin = origin ?? "portable-memory:\(manifest.generator)"
+        let origin = origin ?? derivedOrigin(generator: manifest.generator)
         let fallback = MemDate.format(manifest.createdAt)
         var counts: [String: Int] = [:]
-        var out: [[String: JSONValue]] = []
+        var out: [Draft] = []
 
-        // Tombstones first: a receiver that applies in order never resurrects.
-        let tombstones = try jsonLines(at: bundle.appendingPathComponent("audit/tombstones.jsonl"))
+        let bundleTombstones = try jsonLines(at: bundle.appendingPathComponent("audit/tombstones.jsonl"))
             .map { try MemCodec.decoder.decode(Tombstone.self, from: Data($0.utf8)) }
-        for t in tombstones { out.append(tombstoneObject(t)) }
-        if !tombstones.isEmpty { counts["tombstone"] = tombstones.count }
+        let tombstones = bundleTombstones.map { foreignTombstone($0, exportOrigin: origin) ?? tombstoneRecord($0) }
+        if !bundleTombstones.isEmpty { counts["tombstone"] = bundleTombstones.count }
 
         // Decode every native kind once; the cross-record indexes need the whole set.
         var records: [DecodedRecord] = []
@@ -224,9 +295,9 @@ public enum OMPAdapter {
 
         for r in records {
             if let restored = restoredForeign(kind: r.kind, line: r.line, origin: origin) {
-                out.append(restored)
+                out.append(Draft(object: restored, foreign: true))
             } else {
-                out.append(memoryObject(r, fallback: fallback, index: index))
+                out.append(Draft(object: memoryObject(r, fallback: fallback, index: index), foreign: false))
             }
             counts[r.kind.rawValue, default: 0] += 1
         }
@@ -238,45 +309,49 @@ public enum OMPAdapter {
         for name in names where name.hasSuffix(".jsonl") && !known.contains(name) {
             let kind = String(name.dropLast(".jsonl".count))
             for line in try jsonLines(at: itemsDir.appendingPathComponent(name)) {
-                out.append(passthroughObject(kind: kind, line: line, fallback: fallback))
+                out.append(Draft(object: passthroughObject(kind: kind, line: line, fallback: fallback), foreign: false))
                 counts[kind, default: 0] += 1
             }
         }
-        return (out, counts)
+        return (finish(out), tombstones, counts)
     }
 
     // MARK: - OMP → `.mem`
 
-    /// Read an OMP export under `ompDir` and write it as the `.mem` bundle `outBundle`. Memories
-    /// with a Portable Memory `body_schema` come back as their native records; everything else
-    /// becomes an episode; tombstones apply first.
+    /// Read the OMP export at `omp` and write it as the `.mem` bundle `outBundle`. `omp` is a
+    /// bundle directory, an inline export (one JSON file), or a directory in the v0.6 layout.
+    /// Memories with a Portable Memory `body_schema` come back as their native records;
+    /// everything else becomes an episode; tombstones apply first, and a memory they cover is
+    /// not imported.
     @discardableResult
-    public static func fromOMP(ompDir: URL, outBundle: URL, generator: String? = nil) async throws -> OMPImportReport {
-        var manifest: [String: JSONValue] = [:]
-        if let data = try readBytes(ompDir.appendingPathComponent(manifestFile)) {
-            guard case .object(let object) = try decodeJSON(data, name: manifestFile) else {
-                throw OMPAdapterError.manifestNotAnObject
-            }
-            manifest = object
-        }
+    public static func fromOMP(_ omp: URL, outBundle: URL, generator: String? = nil) async throws -> OMPImportReport {
+        let export = try readExport(omp)
+        let manifest = export.manifest
         let origin = manifest["origin"]?.stringValue
-        let memories = try readMemories(root: ompDir, manifest: manifest)
         let host = OMPImportStore(generator: generator)
         // Writes go through the protocol type, as `BundleImporter`'s do: on the concrete actor,
         // Swift binds a protocol-named call to the protocol extension's default (a no-op) rather
         // than to the actor's witness.
         let store: any PortableMemoryStore = host
-        var report = OMPImportReport(outDir: outBundle, origin: origin)
+        var report = OMPImportReport(outDir: outBundle, origin: origin, form: export.form,
+                                     protocolVersion: manifest["protocol_version"]?.stringValue)
 
-        // 1. Tombstones first (v0.6 §3.3.6 / spec §5).
-        for object in memories where object["tombstone"] == .bool(true) {
-            try await store.applyTombstone(tombstoneFromObject(object, origin: origin))
+        // 1. Tombstones first (section 3.3.4).
+        var covered: Set<Covered> = []
+        for record in export.tombstones {
+            guard let identifier = record["identifier"]?.stringValue, !identifier.isEmpty else {
+                report.warnings.append("tombstone without a string identifier skipped")
+                continue
+            }
+            try await store.applyTombstone(tombstoneFromRecord(record, identifier: identifier, origin: origin))
+            covered.insert(Covered(origin: originOf(record, origin), identifier: identifier,
+                                   rev: record["rev"]?.stringValue))
             report.tombstones += 1
         }
         let gone = try await store.tombstonedTargetIDs()
 
         // 2. Records: native when the body says so, otherwise an episode.
-        for object in memories where object["tombstone"] != .bool(true) {
+        for object in export.memories {
             guard let identifier = object["identifier"]?.stringValue, let body = object["body"]?.stringValue else {
                 report.warnings.append("memory without a string identifier or body skipped")
                 continue
@@ -301,6 +376,12 @@ public enum OMPAdapter {
                 report.passthrough += 1
                 continue
             }
+            let memOrigin = originOf(object, origin)
+            let rev = object["rev"]?.stringValue
+            if covered.contains(Covered(origin: memOrigin, identifier: identifier, rev: nil))
+                || (rev != nil && covered.contains(Covered(origin: memOrigin, identifier: identifier, rev: rev))) {
+                continue
+            }
             let (episode, ext) = try episodeFromObject(object, identifier: identifier, body: body,
                                                        origin: origin, manifest: manifest)
             if gone.contains(episode.id) { continue }
@@ -312,9 +393,23 @@ public enum OMPAdapter {
         return report
     }
 
+    @available(*, deprecated, renamed: "fromOMP(_:outBundle:generator:)")
+    @discardableResult
+    public static func fromOMP(ompDir: URL, outBundle: URL, generator: String? = nil) async throws -> OMPImportReport {
+        try await fromOMP(ompDir, outBundle: outBundle, generator: generator)
+    }
+
+    /// The global key a tombstone covers: one revision, or every revision when `rev` is nil.
+    struct Covered: Hashable {
+        let origin: String?
+        let identifier: String
+        let rev: String?
+    }
+
     // MARK: - Memory objects
 
-    /// One Portable Memory record as an OMP v0.6 memory object.
+    /// One Portable Memory record as an OMP memory object, its identifier and link targets
+    /// still `<kind>:<key>` until `finish` turns them into UUIDs.
     static func memoryObject(_ r: DecodedRecord, fallback: String, index: Index) -> [String: JSONValue] {
         let kind = r.kind.rawValue
         var m: [String: JSONValue] = [
@@ -339,11 +434,10 @@ public enum OMPAdapter {
         m["tags"] = .array(tags.map(JSONValue.string))
 
         if let provenance = provenance(r.record, at: created) { m["provenance"] = .array(provenance) }
-        if let evidence = r.record.evidence { m["evidence"] = .array(evidence) }
-        if let links = links(r, index: index) { m["links"] = .array(links) }
+        let links = (links(r, index: index) ?? []) + (r.record.evidence ?? [])
+        if !links.isEmpty { m["links"] = .array(links) }
 
         m["body"] = .string(r.line)
-        m["checksum"] = .string(ompChecksum(m))
         return m
     }
 
@@ -403,7 +497,7 @@ public enum OMPAdapter {
         let object = (try? MemCodec.decoder.decode(JSONValue.self, from: Data(line.utf8)))?.objectValue
         let rid = object?["id"]?.stringValue.flatMap { $0.isEmpty ? nil : $0 }
         let key = rid ?? Hashing.sha256Hex(line)
-        var m: [String: JSONValue] = [
+        let m: [String: JSONValue] = [
             "identifier": .string(ident(kind, key)),
             "protocol_version": .string(protocolVersion),
             "path": .string("items/\(kind)/\(key).json"),
@@ -412,13 +506,12 @@ public enum OMPAdapter {
             "created_at": .string(fallback),
             "body": .string(line),
         ]
-        m["checksum"] = .string(ompChecksum(m))
         return m
     }
 
     /// An episode that came in through `fromOMP` carries its original OMP object under
-    /// `ext.omp`; it goes back out as that object (same `origin` + `identifier`, v0.6 I-8),
-    /// with the body it has now.
+    /// `ext.omp`; it goes back out as that object (same `origin`, `identifier` and `rev`), with
+    /// the body it has now.
     static func restoredForeign(kind: MemKind, line: String, origin: String) -> [String: JSONValue]? {
         guard kind == .episode,
               let object = (try? MemCodec.decoder.decode(JSONValue.self, from: Data(line.utf8)))?.objectValue,
@@ -430,52 +523,144 @@ public enum OMPAdapter {
         return m
     }
 
-    /// A Portable Memory tombstone as the v0.6 U-10 tombstone object: the target's identity, an
-    /// empty body, who forgot it and when — nothing that restates content.
-    static func tombstoneObject(_ t: Tombstone) -> [String: JSONValue] {
-        let when = MemDate.format(t.deletedAt)
-        let actorType: String
-        if t.actor.contains(":") {
-            actorType = partition(t.actor, ":").0
-        } else {
-            actorType = (t.actor == "user" || t.actor == "owner") ? "user" : "system"
+    /// A memory object before `finish`: its identifier and link targets may still be
+    /// `<kind>:<key>`.
+    struct Draft {
+        var object: [String: JSONValue]
+        /// Restored from another system (`restoredForeign`), not derived from a record.
+        var foreign: Bool
+    }
+
+    /// Give every memory its v0.6.1 identity: a UUID `identifier` (the Portable Memory name kept
+    /// in `portablememory.id`), link targets that name the same UUIDs, a `checksum` and a `rev`.
+    ///
+    /// A restored foreign memory keeps its own `identifier`, `checksum` and `rev` when its
+    /// identifier already is a UUID; one imported from a v0.6 export gets a UUID now (and a
+    /// `rev` if it has none), its `evidence` becomes `supported_by` links, and only targets
+    /// inside the export are rewritten. A native memory's link to a record outside the export
+    /// says `dangling`.
+    static func finish(_ drafts: [Draft]) -> [[String: JSONValue]] {
+        let exported = Set(drafts.compactMap { $0.object["identifier"]?.stringValue })
+        return drafts.map { draft in
+            var m = draft.object
+            let old = m["identifier"]?.stringValue ?? ""
+            let identifier = ompIdentifier(old)
+            m["identifier"] = .string(identifier)
+            if identifier != old { m[extensionID] = .string(old) }
+
+            var links = m["links"]?.arrayValue ?? []
+            for entry in m["evidence"]?.arrayValue ?? [] {
+                guard let e = entry.objectValue, let ref = e["ref"]?.stringValue else { continue }
+                var link: [String: JSONValue] = ["rel": .string("supported_by"), "target": .string(ref)]
+                for (key, value) in e where key != "ref" { link[key == "dangling" ? key : extensionPrefix + key] = value }
+                links.append(.object(link))
+            }
+            m["evidence"] = nil
+            links = links.map { entry in
+                guard var link = entry.objectValue, let target = link["target"]?.stringValue else { return entry }
+                let mapped = ompIdentifier(target)
+                if exported.contains(target) {
+                    if mapped != target { link["target"] = .string(mapped); link["type"] = .string("memory") }
+                } else if !draft.foreign, MemKind(rawValue: partition(target, ":").0) != nil, target.contains(":") {
+                    link["target"] = .string(mapped); link["type"] = .string("memory"); link["dangling"] = .bool(true)
+                }
+                return .object(link)
+            }
+            if !links.isEmpty { m["links"] = .array(links) }
+
+            // A foreign memory's checksum is its exporter's claim: kept as it came, recomputed
+            // only when the identifier it covers changed, never added.
+            if !draft.foreign || (identifier != old && m["checksum"] != nil) {
+                m["checksum"] = .string(ompChecksum(m))
+            }
+            if (m["rev"]?.stringValue ?? "").isEmpty {
+                let checksum = m["checksum"]?.stringValue ?? ompChecksum(m)
+                m["rev"] = .string(String(partition(checksum, ":").1?.prefix(16) ?? Substring(checksum.prefix(16))))
+            }
+            return m
         }
-        var m: [String: JSONValue] = [
-            "identifier": .string(ident(t.targetKind, t.targetID)),
-            "protocol_version": .string(protocolVersion),
-            "media_type": .string(textMediaType),
-            // The covered memory's own created_at is gone with it; the deletion instant is the
-            // one timestamp a tombstone can vouch for.
-            "created_at": .string(when),
-            "tombstone": .bool(true),
+    }
+
+    /// A Portable Memory tombstone as an OMP tombstone record (section 3.3.4): the target's
+    /// identity, when it was forgotten and by whom. Nothing that restates content.
+    static func tombstoneRecord(_ t: Tombstone) -> [String: JSONValue] {
+        let name = ident(t.targetKind, t.targetID)
+        let when = MemDate.format(t.deletedAt)
+        var r: [String: JSONValue] = [
+            "identifier": .string(ompIdentifier(name)),
+            extensionID: .string(name),
             "forgotten_at": .string(when),
-            "provenance": .array([.object([
-                "id": .string(t.actor), "kind": .string(contributorKind[actorType] ?? "system"),
-                "contribution": .string("forgot"), "at": .string(when),
-            ])]),
+            "provenance": .array([forgetter(t.actor, at: when)]),
             extensionPrefix + "tombstone_id": .string(t.id),
             extensionPrefix + "op": .string(t.op.rawValue),
-            "body": .string(""),
         ]
-        if let reason = t.reason, !reason.isEmpty {
-            if tombstoneReasons.contains(reason) { m["reason"] = .string(reason) } else { m[extensionPrefix + "reason"] = .string(reason) }
-        }
+        putReason(&r, t.reason)
         if let data = try? MemCodec.encoder.encode(t.derived),
            let wire = try? MemCodec.decoder.decode([String: JSONValue].self, from: data) {
             let derived = wire.filter { isTruthy($0.value) }
-            if !derived.isEmpty { m[extensionPrefix + "derived"] = .object(derived) }
+            if !derived.isEmpty { r[extensionPrefix + "derived"] = .object(derived) }
         }
-        m["checksum"] = .string(ompChecksum(m))
-        return m
+        return r
     }
 
-    /// The v0.6 U-1 integrity hash: the UTF-8 bytes of `identifier`, `version` (when present),
-    /// `created_at`, `updated_at` (when present) and `media_type`, each followed by `0x0A`, then
-    /// the body bytes; `sha256:<hex>`. Non-string scalars take their text form the way Python's
-    /// `str()` gives it (`2`, `1.5`, `True`); a structured `version` takes its canonical JSON.
+    /// Another system's tombstone, restored under the identifier, origin and revision that
+    /// system gave it (see `packTombstone`). Nil for a native tombstone.
+    static func foreignTombstone(_ t: Tombstone, exportOrigin: String) -> [String: JSONValue]? {
+        guard let packed = unpackTombstone(t.id) else { return nil }
+        var r = packed.filter { packedFields.contains($0.key) }
+        if r["origin"] == .string(exportOrigin) { r["origin"] = nil }
+        putReason(&r, t.reason)
+        return r
+    }
+
+    static func forgetter(_ actor: String, at when: String) -> JSONValue {
+        let actorType = actor.contains(":") ? partition(actor, ":").0 : ((actor == "user" || actor == "owner") ? "user" : "system")
+        return .object(["id": .string(actor), "kind": .string(contributorKind[actorType] ?? "system"),
+                        "contribution": .string("forgot"), "at": .string(when)])
+    }
+
+    static func putReason(_ record: inout [String: JSONValue], _ reason: String?) {
+        guard let reason, !reason.isEmpty else { return }
+        if tombstoneReasons.contains(reason) { record["reason"] = .string(reason) } else { record[extensionPrefix + "reason"] = .string(reason) }
+    }
+
+    /// What a foreign tombstone keeps through a `.mem` bundle, exactly as it came.
+    static let packedFields: Set<String> = ["identifier", "origin", "rev", "checksum", "forgotten_at", "provenance"]
+    static let packMarker = "omp1."
+
+    /// A Portable Memory tombstone names its target by a local id and has no field for foreign
+    /// data, so the identifier another system knows the memory by would be lost, and a tombstone
+    /// naming something nobody else has seen stops nothing there. The fields that must survive
+    /// travel in the tombstone's own `id`: `omp1.` and the base64url (no padding) of their
+    /// canonical JSON.
+    static func packTombstone(_ record: [String: JSONValue], origin: String?) -> String {
+        var payload = record.filter { packedFields.contains($0.key) && $0.key != "origin" }
+        if let origin, !origin.isEmpty { payload["origin"] = .string(origin) }
+        let text = (try? canonicalLine(payload)) ?? "{}"
+        let base64 = Data(text.utf8).base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+        return packMarker + base64
+    }
+
+    static func unpackTombstone(_ id: String) -> [String: JSONValue]? {
+        guard id.hasPrefix(packMarker) else { return nil }
+        var text = String(id.dropFirst(packMarker.count))
+            .replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        while text.count % 4 != 0 { text.append("=") }
+        guard let data = Data(base64Encoded: text),
+              let payload = (try? MemCodec.decoder.decode(JSONValue.self, from: data))?.objectValue,
+              payload["identifier"]?.stringValue != nil else { return nil }
+        return payload
+    }
+
+    /// The section 1.2 integrity hash: the UTF-8 bytes of `identifier`, `version` (when present:
+    /// a string as it is, a number in its shortest round-trip form), `created_at`, `updated_at`
+    /// (when present) and `media_type`, each followed by `0x0A`, then the body bytes;
+    /// `sha256:<hex>`.
     public static func ompChecksum(_ memory: [String: JSONValue]) -> String {
         var parts: [String] = [memory["identifier"].map(scalarText) ?? ""]
-        if let version = memory["version"] { parts.append(scalarText(version)) }
+        if let version = memory["version"] { parts.append(version.stringValue ?? (try? canonicalLine(version)) ?? "") }
         parts.append(memory["created_at"].map(scalarText) ?? "")
         if let updated = memory["updated_at"] { parts.append(scalarText(updated)) }
         parts.append(memory["media_type"].map(scalarText) ?? "")
@@ -557,6 +742,7 @@ public enum OMPAdapter {
             ("omp_path", object["path"]?.stringValue),
             ("omp_media_type", object["media_type"]?.stringValue),
             ("omp_protocol_version", object["protocol_version"]?.stringValue),
+            ("omp_rev", object["rev"]?.stringValue),
             ("omp_checksum", object["checksum"]?.stringValue),
             ("omp_exported_at", manifest["exported_at"]?.stringValue),
         ]
@@ -580,15 +766,19 @@ public enum OMPAdapter {
         return (episode, try canonicalLine([extOMP: .object(kept)]))
     }
 
-    /// RFC-0003 provenance from an OMP memory: the evidence `relation` picks the class, the
+    /// RFC-0003 provenance from an OMP memory: the relation of its `supported_by` links
+    /// (`portablememory.relation`, or a v0.6 evidence `relation`) picks the class, the
     /// contributor list names who stands behind it; without either, the authorship is unknown
-    /// (v0.6 §3.1.5) and the fields stay unset.
+    /// (section 3.1) and the fields stay unset.
     static func claimOf(_ object: [String: JSONValue], origin: String?) -> (String?, String?, [String]?) {
         let contributors = object["provenance"]?.arrayValue?.compactMap { $0.objectValue } ?? []
         let evidence = object["evidence"]?.arrayValue?.compactMap { $0.objectValue } ?? []
         let links = object["links"]?.arrayValue?.compactMap { $0.objectValue } ?? []
 
-        var claimClass = evidence.lazy.compactMap { $0["relation"]?.stringValue }.compactMap { claim[$0] }.first
+        let relations = evidence.compactMap { $0["relation"]?.stringValue }
+            + links.filter { $0["rel"] == .string("supported_by") }
+                .compactMap { ($0[extensionPrefix + "relation"] ?? $0["relation"])?.stringValue }
+        var claimClass = relations.lazy.compactMap { claim[$0] }.first
         if claimClass == nil, links.contains(where: { $0["rel"] == .string("derived_from") }) {
             claimClass = ClaimClass.merged
         }
@@ -624,28 +814,60 @@ public enum OMPAdapter {
         return (claimClass, principal, merged.isEmpty ? nil : merged)
     }
 
-    static func tombstoneFromObject(_ object: [String: JSONValue], origin: String?) -> Tombstone {
-        let identifier = object["identifier"].map(scalarText) ?? ""
-        let (head, rest) = partition(identifier, ":")
-        let targetKind: String, targetID: String
-        if let rest, MemKind(rawValue: head) != nil {
-            targetKind = head; targetID = rest
-        } else {
-            targetKind = MemKind.episode.rawValue; targetID = localID(origin: origin, identifier: identifier)
+    /// The origin a memory or tombstone names for itself, else the export's.
+    static func originOf(_ object: [String: JSONValue], _ fallback: String?) -> String? {
+        if let own = object["origin"]?.stringValue, !own.isEmpty { return own }
+        return fallback
+    }
+
+    /// `(kind, id)` when a tombstone covers a Portable Memory record: by `portablememory.id`, or
+    /// by a v0.6 `<kind>:<id>` identifier.
+    static func nativeName(_ record: [String: JSONValue]) -> (kind: String, id: String)? {
+        var name = record[extensionID]?.stringValue
+        if name == nil {
+            guard let identifier = record["identifier"]?.stringValue, !isLowercaseUUID(identifier) else { return nil }
+            name = identifier
         }
-        let when = timestamp(object["forgotten_at"]) ?? timestamp(object["created_at"]) ?? Date(timeIntervalSince1970: 0)
-        let contributors = object["provenance"]?.arrayValue?.compactMap { $0.objectValue } ?? []
+        let (kind, rest) = partition(name!, ":")
+        guard let rest, !rest.isEmpty, MemKind(rawValue: kind) != nil else { return nil }
+        return (kind, rest)
+    }
+
+    /// An OMP tombstone (a v0.6.1 record, or a v0.6 object flagged `tombstone: true`) as a
+    /// Portable Memory tombstone. One for a foreign memory targets the episode that memory
+    /// becomes; one that names a `rev` targets that revision only, so it never deletes another
+    /// revision of the same memory.
+    static func tombstoneFromRecord(_ record: [String: JSONValue], identifier: String, origin: String?) -> Tombstone {
+        let when = timestamp(record["forgotten_at"]) ?? timestamp(record["created_at"]) ?? Date(timeIntervalSince1970: 0)
+        let contributors = record["provenance"]?.arrayValue?.compactMap { $0.objectValue } ?? []
         let actor = contributors.lazy.compactMap { $0["id"]?.stringValue }.first { !$0.isEmpty } ?? "omp"
-        let op = object[extensionPrefix + "op"]?.stringValue.flatMap(TombstoneOp.init(rawValue:)) ?? .delete
-        let reason = object["reason"]?.stringValue ?? object[extensionPrefix + "reason"]?.stringValue
-        var tid = object[extensionPrefix + "tombstone_id"]?.stringValue ?? ""
-        if tid.isEmpty {
-            tid = "omp_ts_" + Hashing.sha256Hex("\(origin ?? "")\n\(identifier)\n\(MemDate.format(when))").prefix(16)
-        }
+        let op = record[extensionPrefix + "op"]?.stringValue.flatMap(TombstoneOp.init(rawValue:)) ?? .delete
+        let reason = record["reason"]?.stringValue ?? record[extensionPrefix + "reason"]?.stringValue
         var derived = DerivedRefs()
-        if let kept = object[extensionPrefix + "derived"]?.objectValue, let decoded = derivedRefs(kept) { derived = decoded }
+        if let kept = record[extensionPrefix + "derived"]?.objectValue, let decoded = derivedRefs(kept) { derived = decoded }
+
+        let targetKind: String, targetID: String, tid: String
+        if let native = nativeName(record) {
+            targetKind = native.kind; targetID = native.id
+            let kept = record[extensionPrefix + "tombstone_id"]?.stringValue ?? ""
+            tid = kept.isEmpty
+                ? "omp_ts_" + Hashing.sha256Hex("\(origin ?? "")\n\(identifier)\n\(MemDate.format(when))").prefix(16)
+                : kept
+        } else {
+            let ownOrigin = originOf(record, origin)
+            let rev = nonEmpty(record["rev"])
+            targetKind = MemKind.episode.rawValue
+            targetID = localID(origin: ownOrigin, identifier: rev.map { "\(identifier)\n\($0)" } ?? identifier)
+            tid = packTombstone(record, origin: ownOrigin)
+        }
         return Tombstone(id: tid, op: op, targetKind: targetKind, targetID: targetID,
                          deletedAt: when, reason: reason, actor: actor, derived: derived)
+    }
+
+    /// A string value, nil when absent, not a string or empty.
+    static func nonEmpty(_ value: JSONValue?) -> String? {
+        guard let s = value?.stringValue, !s.isEmpty else { return nil }
+        return s
     }
 
     /// `DerivedRefs` from a partial wire object: absent (or null) keys fall back to the field
@@ -663,7 +885,90 @@ public enum OMPAdapter {
 
     // MARK: - Reading an OMP export
 
-    /// The memory objects of an OMP export: the file the manifest names, else the first of the
+    struct Export {
+        var manifest: [String: JSONValue]
+        var memories: [[String: JSONValue]]
+        var tombstones: [[String: JSONValue]]
+        var form: String
+    }
+
+    /// An OMP export in any form this adapter reads: a v0.6.1 bundle (the manifest lists its
+    /// record files in `files`), a v0.6.1 inline export (one JSON object holding `tombstones`
+    /// and `memories`, as a file or as a directory's `manifest.json`), or the v0.6 layout
+    /// (memory objects in one file, tombstones among them).
+    static func readExport(_ url: URL) throws -> Export {
+        if isFile(url) {
+            let object = try jsonObject(url, name: url.lastPathComponent)
+            return try inline(object)
+        }
+        let manifestURL = url.appendingPathComponent(manifestFile)
+        let manifest = isFile(manifestURL) ? try jsonObject(manifestURL, name: manifestFile) : [:]
+        if manifest["files"] != nil { return try readBundle(root: url, manifest: manifest) }
+        if manifest["memories"] != nil || manifest["tombstones"] != nil { return try inline(manifest) }
+        let objects = try readMemories(root: url, manifest: manifest)
+        return Export(manifest: manifest, memories: objects.filter { $0["tombstone"] != .bool(true) },
+                      tombstones: objects.filter { $0["tombstone"] == .bool(true) }, form: "v0.6")
+    }
+
+    static func inline(_ object: [String: JSONValue]) throws -> Export {
+        Export(manifest: object, memories: try objects(object["memories"] ?? .array([]), name: "memories"),
+               tombstones: try objects(object["tombstones"] ?? .array([]), name: "tombstones"), form: "inline")
+    }
+
+    /// The records of a v0.6.1 bundle, every listed file's count and checksum checked.
+    static func readBundle(root: URL, manifest: [String: JSONValue]) throws -> Export {
+        var export = Export(manifest: manifest, memories: [], tombstones: [], form: "bundle")
+        guard let entries = manifest["files"]?.arrayValue else { throw OMPAdapterError.badFileEntry("files is not a list") }
+        for entry in entries {
+            guard let file = entry.objectValue, let name = file["path"]?.stringValue else {
+                throw OMPAdapterError.badFileEntry("a files entry has no path")
+            }
+            let kind = file["kind"]?.stringValue
+            guard kind == "memories" || kind == "tombstones" else { continue }   // `references` hold bodies
+            guard let url = BundlePath.safeURL(name, in: root) else { throw OMPAdapterError.fileOutsideExport(name) }
+            guard let data = try readBytes(url) else { throw OMPAdapterError.missingFile(name) }
+            if let checksum = file["checksum"]?.stringValue, checksum.hasPrefix("sha256:"),
+               checksum != "sha256:" + Hashing.sha256Hex(data) {
+                throw OMPAdapterError.checksumMismatch(name)
+            }
+            let records = try objects(.array(jsonLines(data).map { try decodeJSON(Data($0.utf8), name: name) }), name: name)
+            if case .int(let count)? = file["count"], count != records.count {
+                throw OMPAdapterError.countMismatch(path: name, declared: count, found: records.count)
+            }
+            if kind == "memories" { export.memories += records } else { export.tombstones += records }
+        }
+        return export
+    }
+
+    static func jsonObject(_ url: URL, name: String) throws -> [String: JSONValue] {
+        guard let data = try readBytes(url) else { throw OMPAdapterError.missingFile(name) }
+        guard case .object(let object) = try decodeJSON(data, name: name) else { throw OMPAdapterError.notAnObject(name) }
+        return object
+    }
+
+    static func objects(_ value: JSONValue, name: String) throws -> [[String: JSONValue]] {
+        guard case .array(let values) = value else { throw OMPAdapterError.notMemoryObjects(name) }
+        return try values.map {
+            guard case .object(let object) = $0 else { throw OMPAdapterError.notMemoryObjects(name) }
+            return object
+        }
+    }
+
+    /// Write records as JSON Lines (canonical JSON) and return their `files` entry.
+    static func writeRecords(_ records: [[String: JSONValue]], kind: String, to url: URL) throws -> JSONValue {
+        var data = Data()
+        for record in records {
+            data.append(contentsOf: Array(try canonicalLine(record).utf8))
+            data.append(0x0A)
+        }
+        try data.write(to: url)
+        return .object([
+            "path": .string(url.lastPathComponent), "kind": .string(kind),
+            "count": .int(records.count), "checksum": .string("sha256:" + Hashing.sha256Hex(data)),
+        ])
+    }
+
+    /// The memory objects of a v0.6 export: the file the manifest names, else the first of the
     /// conventional names. JSON Lines or a JSON array (bare, or under `memories`). `CHECKSUMS`,
     /// when present, must match.
     static func readMemories(root: URL, manifest: [String: JSONValue]) throws -> [[String: JSONValue]] {
@@ -1105,7 +1410,8 @@ public enum OMPAdapter {
             }
         }
 
-        /// What a fact or an edge rests on: its evidence episodes, related per `claimClass`.
+        /// What a fact or an edge rests on: a `supported_by` link per evidence episode, with the
+        /// `claimClass` relation as `portablememory.relation`.
         var evidence: [JSONValue]? {
             let refs: [String]
             switch self {
@@ -1115,7 +1421,10 @@ public enum OMPAdapter {
             }
             if refs.isEmpty { return nil }
             let relation = claimClass.flatMap { OMPAdapter.relation[$0] } ?? "derived"
-            return refs.map { .object(["ref": .string(OMPAdapter.ident("episode", $0)), "relation": .string(relation)]) }
+            return refs.map {
+                .object(["rel": .string("supported_by"), "target": .string(OMPAdapter.ident("episode", $0)),
+                         OMPAdapter.extensionPrefix + "relation": .string(relation)])
+            }
         }
     }
 }
