@@ -416,6 +416,13 @@ target row arrives later in the same bundle.
 > un-seen"). Use opaque actor ids and keep personal data out of `reason`, so the erasure
 > record does not itself accumulate the data the erasure was meant to remove.
 
+> **Proposed (RFC — not yet normative).** `targetID` can itself be such data: an id derived
+> from the content, or one that names what it identifies. A tombstone that names its target by
+> a salted or keyed digest instead — so that the erasure record need not publish what it
+> erased, and so that erased text is refused when it returns under another id — is proposed for
+> format **1.3** in [RFC-0004](rfcs/0004-digest-addressed-tombstones.md) (discussion:
+> [issue #46](https://github.com/MacPaw/portable-memory/issues/46)).
+
 > **Conformance probe (the L2 gate).**
 > Issue a delete, then assert the content is unreachable via **every** route the host
 > supports: dense vector search, lexical/full-text, the k-hop graph, any embedding

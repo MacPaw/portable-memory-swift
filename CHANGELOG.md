@@ -16,6 +16,16 @@ independent of the on-disk **format** version (`format` in the manifest).
   Python SDK reports the same issues in the same words, pinned by the new shared vectors
   `Conformance/vectors/manifest-diagnostics.json`.
 
+### Specification
+
+- **RFC-0004** *Digest-addressed tombstones* (MacPaw/portable-memory#46) opened for comment in
+  [`Spec/rfcs/`](Spec/rfcs/0004-digest-addressed-tombstones.md): a tombstone may name its target
+  by a salted or keyed digest of the record's identity or text, carried inside the existing
+  `targetID`, so that an erasure record need not publish what it erased. Target format 1.3, no
+  schema change; comment period to 2027-01-18. Spec §5 points at it as proposed, not yet
+  normative. A test pins the draft's compatibility claim: this SDK, a 1.2 reader, stores and
+  forwards such a tombstone byte for byte, signed or not.
+
 ## [0.5.0] - 2026-12-08
 
 The Open Memory Protocol adapter: a `.mem` bundle as an OMP editors'-draft-v0.6 interchange
