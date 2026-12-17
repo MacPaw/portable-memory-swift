@@ -16,6 +16,16 @@ independent of the on-disk **format** version (`format` in the manifest).
   data files byte for byte, as the Python suite does. Linked from `IMPLEMENTATIONS.md` and
   `CONTRIBUTING.md`.
 
+### Changed
+
+- **`BundleValidator` names what is wrong with a manifest.** A manifest that does not parse used
+  to yield the single issue `manifest.json does not parse`. It now lists every problem the
+  validator can name — missing required fields, fields of the wrong JSON type, and a `format`,
+  `conformanceLevel`, `exportMode` or timestamp outside what spec §3 allows — each still starting
+  with `manifest.json does not parse`, so code that matches on that text keeps working. The
+  Python SDK reports the same issues in the same words, pinned by the new shared vectors
+  `Conformance/vectors/manifest-diagnostics.json`.
+
 ## [0.5.0] - 2026-12-08
 
 The Open Memory Protocol adapter: a `.mem` bundle as an OMP editors'-draft-v0.6 interchange

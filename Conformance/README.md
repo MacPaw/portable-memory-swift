@@ -100,6 +100,7 @@ bundle whose `items/` streams and `CHECKSUMS` equal `sample-1.2.mem`'s. Regenera
 ## Vectors
 
 `vectors/` holds the language-neutral conformance oracle — `canonical-json.json`
-(`input → canonical bytes → sha256`) and a `signed.mem` fixture with its test keypair.
+(`input → canonical bytes → sha256`), a `signed.mem` fixture with its test keypair, and
+`manifest-diagnostics.json` (manifests that do not parse → the issues a validator reports).
 Reproduce every vector and you are byte-interoperable with the reference SDKs. See
 [`vectors/README.md`](vectors/README.md).
