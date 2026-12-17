@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Status** | Draft — not yet open for comment; the comment period (at least three weeks, GOVERNANCE) starts with the tracking issue |
-| **Discussion** | tracking issue to be opened with the comment period |
+| **Status** | Draft — open for comment until **2027-01-18** on the tracking issue; decision by lazy consensus (GOVERNANCE) |
+| **Discussion** | https://github.com/MacPaw/portable-memory/issues/46 |
 | **Target** | format **1.3.0** (minor, backward-compatible: no field added, no schema change, no existing bundle affected) |
 | **Author** | MacPaw (Sergii Kryvoblotskyi) · created 2026-12-17 |
 | **Affects** | spec §5 (deletion & redaction), §2 (identity: one reserved id prefix), §3 (capabilities), §8 (conformance); `Schemas/tombstone.schema.json` (description only); both reference SDKs |
@@ -333,8 +333,8 @@ On acceptance these become `Conformance/vectors/tombstone-digests.json`.
 
 ## 10. Timeline
 
-Maintainer review of this draft first. Then a tracking issue and a comment period of at least
-three weeks (GOVERNANCE), with the authors of ampack and of the notes vault invited; a decision
-by lazy consensus; implementation in both SDKs, with `Conformance/vectors/tombstone-digests.json`
-and a 1.3 fixture; format **1.3.0** once both SDKs carry it — alongside RFC-0001 if that is
-accepted by then.
+Comment period 2026-12-17 → **2027-01-18** on the discussion issue — longer than the
+three-week minimum (GOVERNANCE) because it spans the winter holidays — with the authors of
+ampack and of the notes vault invited; a decision by lazy consensus; then implementation in
+both SDKs, with `Conformance/vectors/tombstone-digests.json` and a 1.3 fixture; format
+**1.3.0** once both SDKs carry it — alongside RFC-0001 if that is accepted by then.
