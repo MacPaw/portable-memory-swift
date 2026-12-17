@@ -2,6 +2,10 @@
 
 How to claim a Portable Memory conformance level, and how to check a bundle.
 
+**Writing the format for the first time?** Start with [`minimal/`](minimal): a valid bundle
+from 50 lines of standard-library Python, what each part is for, and the mistakes other
+exporters have made.
+
 ## Levels
 
 | Level | Requirement | How to demonstrate |
@@ -56,6 +60,11 @@ completed by an adopter against its own retrieval stack.
 `fixtures/sample.mem/` is a small, valid bundle exercising episodes, an entity, an
 edge, an episode carrying a foreign `ext` field, a vendor-specific passthrough kind,
 and a tombstone (with proof-of-reach). Use it to test your importer and validator.
+
+`fixtures/minimal-1.2.mem/` is the smallest useful bundle: one `episode`, one record of a
+vendor kind and one tombstone, written by [`minimal/minimal_bundle.py`](minimal/minimal_bundle.py)
+with the standard library alone. Both SDKs validate it, import it, and re-export its data
+files byte for byte; an exporter in another language can diff its own output against it.
 
 `fixtures/transfer/` pins the **memory-transfer text** adapter: a realistic pasted
 export (`sample-export.txt`, the `[date] - memory` code block assistants produce for the
