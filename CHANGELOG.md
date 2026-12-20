@@ -6,8 +6,35 @@ independent of the on-disk **format** version (`format` in the manifest).
 
 ## [Unreleased]
 
+### Added
+
+- **A bundle packed as a ZIP archive is read wherever a bundle folder is.** Spec §1 lets a
+  bundle be "packaged as a single archive" without naming the format, and the SDK read folders
+  only: validating a `.zip` answered `manifest.json missing`. A URL that names a file is now
+  read as a ZIP archive by `BundleValidator.validate(bundle:)`,
+  `BundleImporter.importBundle(_:from:)`, `OMPAdapter.toOMP(bundle:outDir:)` and
+  `OMPAdapter.memoryObjects(bundle:)`. The bundle may sit at the archive's top level or in its
+  single top-level folder (what macOS adds beside it is ignored). The archive is unpacked into a
+  private temporary folder for the length of the call and read from there by the unchanged
+  readers. It is refused — a `MemArchiveError` from the importer, a single issue from the
+  validator, each saying why — when it has more than `MemLimits.maxArchiveEntries` entries
+  (10,000), an entry above `MemLimits.maxFileBytes`, more than `MemLimits.maxArchiveBytes` in
+  total (1 GiB), a path that could leave the folder (`..`, absolute, backslash, drive letter), a
+  symbolic link, the same path twice, an encrypted entry, or a compression method other than
+  stored or deflate; an entry that unpacks to more than it declares is stopped there. The ZIP
+  container and DEFLATE are read in Swift (`BundleArchive.swift`, `Inflate.swift`), so the
+  package still depends on swift-crypto alone; the decoder is checked against streams zlib
+  wrote. The Python SDK reads the same archives and refuses them in the same words. Reading
+  only: exporters still write folders. The specification is unchanged — naming an archive
+  format in it is a matter for an RFC.
+
 ### Changed
 
+- **A URL that names a file is no longer reported as `manifest.json missing`.** It is read as a
+  ZIP archive (above). For a file that is not one, the validator's issue is `not a bundle: the
+  path is a file, and it is not a ZIP archive`, and `BundleImporter` throws `MemArchiveError`
+  where it threw `MemImportError.manifestMissing`. A path that does not exist is reported as
+  before.
 - **`BundleValidator` names what is wrong with a manifest.** A manifest that does not parse used
   to yield the single issue `manifest.json does not parse`. It now lists every problem the
   validator can name — missing required fields, fields of the wrong JSON type, and a `format`,

@@ -228,6 +228,13 @@ public enum MemLimits {
     /// Maximum bytes for any single bundle file (default 256 MiB). Tunable by adopters.
     nonisolated(unsafe) public static var maxFileBytes = 256 * 1024 * 1024
 
+    /// A bundle packed as a ZIP archive is unpacked before it is read. These two bound that:
+    /// how many entries an archive may have (default 10,000 — a bundle has a few dozen files),
+    /// and how many bytes its entries may add up to, packed and again unpacked (default
+    /// 1 GiB). Every entry is held to `maxFileBytes` as well. Tunable by adopters.
+    nonisolated(unsafe) public static var maxArchiveEntries = 10_000
+    nonisolated(unsafe) public static var maxArchiveBytes = 1024 * 1024 * 1024
+
     /// The file's size in bytes, or nil if it can't be determined.
     static func fileSize(_ url: URL) -> Int? {
         (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
