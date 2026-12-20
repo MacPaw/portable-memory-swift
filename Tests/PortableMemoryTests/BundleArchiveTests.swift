@@ -149,7 +149,8 @@ final class BundleArchiveTests: XCTestCase {
         (0..<bytes).map { UInt8((value >> (8 * UInt64($0))) & 0xFF) }
     }
 
-    /// A ZIP archive, field by field (PKWARE APPNOTE 4.3).
+    /// A ZIP archive, field by field (PKWARE APPNOTE 4.3). A record's signature is appended on
+    /// its own: Swift 6.1 gives up on a chain of five `+` that begins with an array literal.
     private func rawZip(_ entries: [Raw], comment: [UInt8] = [], count: Int? = nil, disk: Int = 0,
                         zip64: Bool = false, streamed: Bool = false) -> [UInt8] {
         var body: [UInt8] = [], directory: [UInt8] = []
@@ -160,14 +161,19 @@ final class BundleArchiveTests: XCTestCase {
             let size = UInt64(entry.size ?? entry.data.count)
             let offset = UInt64(body.count)
             let flags = UInt64(entry.flags | (streamed ? 0x0008 : 0))
-            body += [0x50, 0x4B, 0x03, 0x04] + le(20, 2) + le(flags, 2) + le(UInt64(entry.method), 2) + le(0, 2) + le(0x21, 2)
+            body += [0x50, 0x4B, 0x03, 0x04]
+            body += le(20, 2) + le(flags, 2) + le(UInt64(entry.method), 2) + le(0, 2) + le(0x21, 2)
             // Written to a pipe, an entry's sizes come after its data.
             body += streamed ? le(0, 12) : le(crc, 4) + le(UInt64(packed.count), 4) + le(size, 4)
             body += le(UInt64(local.count), 2) + le(0, 2) + local + packed
-            if streamed { body += [0x50, 0x4B, 0x07, 0x08] + le(crc, 4) + le(UInt64(packed.count), 4) + le(size, 4) }
+            if streamed {
+                body += [0x50, 0x4B, 0x07, 0x08]
+                body += le(crc, 4) + le(UInt64(packed.count), 4) + le(size, 4)
+            }
             // In ZIP64 every field that can move to the extra field does.
             let extra = zip64 ? le(1, 2) + le(24, 2) + le(size, 8) + le(UInt64(packed.count), 8) + le(offset, 8) : []
-            directory += [0x50, 0x4B, 0x01, 0x02] + le(0x031E, 2) + le(zip64 ? 45 : 20, 2) + le(flags, 2)
+            directory += [0x50, 0x4B, 0x01, 0x02]
+            directory += le(0x031E, 2) + le(zip64 ? 45 : 20, 2) + le(flags, 2)
             directory += le(UInt64(entry.method), 2) + le(0, 2) + le(0x21, 2) + le(crc, 4)
             directory += le(zip64 ? 0xFFFF_FFFF : UInt64(packed.count), 4) + le(zip64 ? 0xFFFF_FFFF : size, 4)
             directory += le(UInt64(entry.name.count), 2) + le(UInt64(extra.count), 2) + le(0, 2) + le(0, 2) + le(0, 2)
@@ -176,13 +182,17 @@ final class BundleArchiveTests: XCTestCase {
         let total = UInt64(count ?? entries.count)
         var end: [UInt8] = []
         if zip64 {
-            end += [0x50, 0x4B, 0x06, 0x06] + le(44, 8) + le(0x031E, 2) + le(45, 2) + le(0, 4) + le(0, 4)
+            end += [0x50, 0x4B, 0x06, 0x06]
+            end += le(44, 8) + le(0x031E, 2) + le(45, 2) + le(0, 4) + le(0, 4)
             end += le(total, 8) + le(total, 8) + le(UInt64(directory.count), 8) + le(UInt64(body.count), 8)
-            end += [0x50, 0x4B, 0x06, 0x07] + le(0, 4) + le(UInt64(body.count + directory.count), 8) + le(1, 4)
-            end += [0x50, 0x4B, 0x05, 0x06] + le(0, 2) + le(0, 2) + le(0xFFFF, 2) + le(0xFFFF, 2)
+            end += [0x50, 0x4B, 0x06, 0x07]
+            end += le(0, 4) + le(UInt64(body.count + directory.count), 8) + le(1, 4)
+            end += [0x50, 0x4B, 0x05, 0x06]
+            end += le(0, 2) + le(0, 2) + le(0xFFFF, 2) + le(0xFFFF, 2)
             end += le(0xFFFF_FFFF, 4) + le(0xFFFF_FFFF, 4)
         } else {
-            end += [0x50, 0x4B, 0x05, 0x06] + le(UInt64(disk), 2) + le(UInt64(disk), 2) + le(total, 2) + le(total, 2)
+            end += [0x50, 0x4B, 0x05, 0x06]
+            end += le(UInt64(disk), 2) + le(UInt64(disk), 2) + le(total, 2) + le(total, 2)
             end += le(UInt64(directory.count), 4) + le(UInt64(body.count), 4)
         }
         return body + directory + end + le(UInt64(comment.count), 2) + comment
