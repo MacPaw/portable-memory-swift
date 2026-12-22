@@ -41,7 +41,9 @@ maintained have been sent the exact differences. None is named until its author 
 An independent implementation in any language is the contribution this project most needs — see
 [`CONTRIBUTING.md`](CONTRIBUTING.md). The language-neutral [`Spec/`](Spec) and
 [`Schemas/`](Schemas) are all an implementer needs; the fixtures in
-[`Conformance/fixtures/`](Conformance/fixtures) are the parity test.
+[`Conformance/fixtures/`](Conformance/fixtures) are the parity test. The shortest way in is
+[`Conformance/minimal/`](Conformance/minimal): a valid bundle from 50 lines of
+standard-library Python.
 
 ## Adapters shipped in the reference SDKs
 
