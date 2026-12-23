@@ -18,6 +18,26 @@ independent of the on-disk **format** version (`format` in the manifest).
 
 ### Changed
 
+- **The Open Memory Protocol adapter follows editors' draft v0.6.1** (was v0.6), byte-identical
+  to the Python SDK. `toOMP` writes the bundle form: `manifest.json` lists its record files in
+  `files` (path, kind, count, `sha256` checksum), tombstones go to their own `tombstones.jsonl`
+  as tombstone records (identifier, `forgotten_at`, `reason`, `provenance`, nothing about the
+  content), and the `CHECKSUMS` file and `portablememory.checksums_digest` are gone. Every memory
+  has a lowercase UUID `identifier` (version 5 of `<kind>:<id>` in the Portable Memory namespace,
+  the name kept in `portablememory.id`) and a `rev` (the first 16 hex digits of its checksum);
+  evidence travels as `supported_by` links carrying `portablememory.relation`, and a link to a
+  record outside the export says `dangling: true`. Without `origin:`, the origin is now
+  `store:<uuid>` derived from the generator, with a warning in the report, since the draft
+  forbids a product name as an origin. `fromOMP(_:outBundle:generator:)` reads the bundle form
+  (checking each file's count and checksum and refusing a path outside the export), the inline
+  form (one JSON file, or a directory's `manifest.json`), and the v0.6 layout;
+  `fromOMP(ompDir:…)` stays as a deprecated alias. A tombstone from another system goes back out
+  under its own identifier, origin and `rev`; one that names a `rev` covers only that revision.
+  `OMPExportReport.checksumsDigest` is replaced by `warnings`; `OMPImportReport` gains `form` and
+  `protocolVersion`; `memoryObjects` returns memories, tombstones and counts; `OMPAdapterError`
+  gains cases for bundle files. New: `ompIdentifier(_:)`, `derivedOrigin(generator:)`,
+  `uuidNamespace`. `Conformance/fixtures/omp/sample-1.2/` is regenerated.
+
 - **`BundleValidator` names what is wrong with a manifest.** A manifest that does not parse used
   to yield the single issue `manifest.json does not parse`. It now lists every problem the
   validator can name — missing required fields, fields of the wrong JSON type, and a `format`,
