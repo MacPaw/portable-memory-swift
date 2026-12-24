@@ -8,6 +8,13 @@ independent of the on-disk **format** version (`format` in the manifest).
 
 ### Added
 
+- **`Conformance/minimal/`** — a valid bundle from 50 lines of standard-library Python
+  (`minimal_bundle.py`, no SDK), with a README on what a writer has to get right, native kinds
+  versus a kind of your own, tombstones, and the mistakes found in other projects' exporters.
+  Its output is the new fixture `Conformance/fixtures/minimal-1.2.mem` (one episode, one
+  vendor-kind record, one tombstone); the suite validates it, imports it, and re-exports its
+  data files byte for byte, as the Python suite does. Linked from `IMPLEMENTATIONS.md` and
+  `CONTRIBUTING.md`.
 - **A bundle packed as a ZIP archive is read wherever a bundle folder is.** Spec §1 lets a
   bundle be "packaged as a single archive" without naming the format, and the SDK read folders
   only: validating a `.zip` answered `manifest.json missing`. A URL that names a file is now
@@ -35,6 +42,26 @@ independent of the on-disk **format** version (`format` in the manifest).
   path is a file, and it is not a ZIP archive`, and `BundleImporter` throws `MemArchiveError`
   where it threw `MemImportError.manifestMissing`. A path that does not exist is reported as
   before.
+- **The Open Memory Protocol adapter follows editors' draft v0.6.1** (was v0.6), byte-identical
+  to the Python SDK. `toOMP` writes the bundle form: `manifest.json` lists its record files in
+  `files` (path, kind, count, `sha256` checksum), tombstones go to their own `tombstones.jsonl`
+  as tombstone records (identifier, `forgotten_at`, `reason`, `provenance`, nothing about the
+  content), and the `CHECKSUMS` file and `portablememory.checksums_digest` are gone. Every memory
+  has a lowercase UUID `identifier` (version 5 of `<kind>:<id>` in the Portable Memory namespace,
+  the name kept in `portablememory.id`) and a `rev` (the first 16 hex digits of its checksum);
+  evidence travels as `supported_by` links carrying `portablememory.relation`, and a link to a
+  record outside the export says `dangling: true`. Without `origin:`, the origin is now
+  `store:<uuid>` derived from the generator, with a warning in the report, since the draft
+  forbids a product name as an origin. `fromOMP(_:outBundle:generator:)` reads the bundle form
+  (checking each file's count and checksum and refusing a path outside the export), the inline
+  form (one JSON file, or a directory's `manifest.json`), and the v0.6 layout;
+  `fromOMP(ompDir:…)` stays as a deprecated alias. A tombstone from another system goes back out
+  under its own identifier, origin and `rev`; one that names a `rev` covers only that revision.
+  `OMPExportReport.checksumsDigest` is replaced by `warnings`; `OMPImportReport` gains `form` and
+  `protocolVersion`; `memoryObjects` returns memories, tombstones and counts; `OMPAdapterError`
+  gains cases for bundle files. New: `ompIdentifier(_:)`, `derivedOrigin(generator:)`,
+  `uuidNamespace`. `Conformance/fixtures/omp/sample-1.2/` is regenerated.
+
 - **`BundleValidator` names what is wrong with a manifest.** A manifest that does not parse used
   to yield the single issue `manifest.json does not parse`. It now lists every problem the
   validator can name — missing required fields, fields of the wrong JSON type, and a `format`,

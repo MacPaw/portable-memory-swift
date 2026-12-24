@@ -41,7 +41,9 @@ maintained have been sent the exact differences. None is named until its author 
 An independent implementation in any language is the contribution this project most needs — see
 [`CONTRIBUTING.md`](CONTRIBUTING.md). The language-neutral [`Spec/`](Spec) and
 [`Schemas/`](Schemas) are all an implementer needs; the fixtures in
-[`Conformance/fixtures/`](Conformance/fixtures) are the parity test.
+[`Conformance/fixtures/`](Conformance/fixtures) are the parity test. The shortest way in is
+[`Conformance/minimal/`](Conformance/minimal): a valid bundle from 50 lines of
+standard-library Python.
 
 ## Adapters shipped in the reference SDKs
 
@@ -51,11 +53,12 @@ Two-way for mem0 (`Mem0Adapter` ingest, `Mem0Writer` / `mem push --to mem0` push
 text that ChatGPT, Claude and Gemini exchange (`mem paste`). Each adapter keeps the source's own
 fields in namespaced `metadata` so a later export stays lossless.
 
-Two-way, with the [Open Memory Protocol](https://openmemoryprotocol.org) (editors' draft v0.6):
-`mem export --to omp` (Python) and `OMPAdapter.toOMP` (Swift) write a bundle as an OMP interchange
-export (one OMP memory per record, the record as a JSON body with its schema named in
-`body_schema`; tombstones as OMP tombstone objects), and `mem ingest --from omp` /
-`OMPAdapter.fromOMP` read an OMP export back — Portable Memory records to their kinds, any other
-memory to an episode that keeps the whole OMP object and goes back out under its original
-`origin` + `identifier`. Both SDKs write and read the same bytes;
-`Conformance/fixtures/omp/sample-1.2/` is the shared fixture.
+Two-way, with the [Open Memory Protocol](https://openmemoryprotocol.org) (editors' draft
+v0.6.1): `mem export --to omp` (Python) and `OMPAdapter.toOMP` (Swift) write a bundle as an OMP
+export in the bundle form (one OMP memory per record, the record as a JSON body with its schema
+named in `body_schema`, a UUID `identifier` and a `rev`; tombstones as OMP tombstone records),
+and `mem ingest --from omp` / `OMPAdapter.fromOMP` read an OMP export back, bundle or inline form
+(and the v0.6 layout) — Portable Memory records to their kinds, any other memory to an episode
+that keeps the whole OMP object and goes back out under its original `origin`, `identifier` and
+`rev`. Both SDKs write and read the same bytes; `Conformance/fixtures/omp/sample-1.2/` is the
+shared fixture.
