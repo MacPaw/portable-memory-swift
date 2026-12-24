@@ -28,9 +28,16 @@ public struct BundleImporter: Sendable {
     /// `manifest.sig` signed by one of those keys (authenticity, spec §1.2); otherwise
     /// import throws. An empty set skips signature checking (integrity via checksums
     /// still always runs).
+    ///
+    /// `dir` is a bundle folder, or a ZIP archive of one. An archive is unpacked into a
+    /// private temporary folder for the length of the call (see `BundleArchive`); one that
+    /// cannot be unpacked safely throws `MemArchiveError` before the store is touched.
     public func importBundle(_ store: PortableMemoryStore, from dir: URL,
                              reembed: Bool = true, dryRun: Bool = false,
                              trustedKeys: [PortableVerifyingKey] = []) async throws -> MemImportReport {
+        let opened = try BundleArchive.open(dir)
+        defer { opened.close() }
+        let dir = opened.folder
         // 1. Manifest + authenticity + integrity.
         let manifestURL = dir.appendingPathComponent("manifest.json")
         guard let manifestData = try? Data(contentsOf: manifestURL) else {

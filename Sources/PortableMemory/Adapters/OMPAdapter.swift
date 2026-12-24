@@ -207,7 +207,8 @@ public enum OMPAdapter {
 
     // MARK: - `.mem` → OMP
 
-    /// Write the bundle at `bundle` as an OMP export (bundle form) under `outDir`.
+    /// Write the bundle at `bundle` — a bundle folder, or a ZIP archive of one — as an OMP
+    /// export (bundle form) under `outDir`.
     ///
     /// `origin` names the exporting store, OMP's half of a memory's global key: pass the
     /// store's own `store:<uuid>`. Without one, it is derived from the bundle's generator
@@ -216,6 +217,9 @@ public enum OMPAdapter {
     @discardableResult
     public static func toOMP(bundle: URL, outDir: URL, origin: String? = nil,
                              exportedAt: Date? = nil) throws -> OMPExportReport {
+        let opened = try BundleArchive.open(bundle)
+        defer { opened.close() }
+        let bundle = opened.folder
         let result = BundleValidator().validate(bundle: bundle)
         guard result.ok, let manifest = result.manifest else { throw OMPAdapterError.bundleInvalid(result.issues) }
         var warnings: [String] = []
@@ -267,9 +271,13 @@ public enum OMPAdapter {
 
     /// The OMP memory objects of a bundle (kinds in import order, each in bundle line order),
     /// its tombstone records (in bundle order) and a count per kind. Pure apart from reading the
-    /// bundle's files; the bundle is assumed valid (see `toOMP`).
+    /// bundle's files; the bundle — a folder, or a ZIP archive of one — is assumed valid (see
+    /// `toOMP`).
     public static func memoryObjects(bundle: URL, manifest: MemManifest? = nil, origin: String? = nil) throws
         -> (memories: [[String: JSONValue]], tombstones: [[String: JSONValue]], counts: [String: Int]) {
+        let opened = try BundleArchive.open(bundle)
+        defer { opened.close() }
+        let bundle = opened.folder
         let manifest = try manifest ?? MemCodec.decoder.decode(
             MemManifest.self, from: Data(contentsOf: bundle.appendingPathComponent("manifest.json")))
         let origin = origin ?? derivedOrigin(generator: manifest.generator)

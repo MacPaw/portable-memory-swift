@@ -3,7 +3,8 @@ import Foundation
 /// Validates a `.mem` bundle without importing it — the L0 conformance check and a
 /// pre-flight any adopter can run. Verifies the manifest parses, every listed file
 /// matches its checksum, no unlisted data files were injected, and known-kind streams
-/// decode. Returns a result with any issues rather than throwing on the first.
+/// decode. Returns a result with any issues rather than throwing on the first. The bundle
+/// may be a folder or a ZIP archive of one.
 public struct BundleValidator: Sendable {
     public init() {}
 
@@ -16,7 +17,15 @@ public struct BundleValidator: Sendable {
     /// Validate a bundle. When `trustedKeys` is non-empty, a valid `manifest.sig` signed
     /// by one of those keys is also required (authenticity); otherwise only integrity
     /// (checksums, byte counts, no unlisted files, decodability) is checked.
+    ///
+    /// `bundle` is a bundle folder, or a ZIP archive of one. An archive is unpacked into a
+    /// private temporary folder for the length of the call (see `BundleArchive`); one that
+    /// cannot be unpacked safely is a single issue saying why.
     public func validate(bundle dir: URL, trustedKeys: [PortableVerifyingKey] = []) -> Result {
+        let opened: BundleArchive.Opened
+        do { opened = try BundleArchive.open(dir) } catch { return Result(manifest: nil, issues: ["\(error)"]) }
+        defer { opened.close() }
+        let dir = opened.folder
         var issues: [String] = []
         let manifestURL = dir.appendingPathComponent("manifest.json")
         guard let mData = try? Data(contentsOf: manifestURL) else {

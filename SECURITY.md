@@ -40,7 +40,10 @@ A `.mem` bundle is **untrusted input**. Readers MUST:
   authenticity is required (spec §1.3);
 - reject bundle paths that escape the bundle root (including via symlinks) and files not
   listed in the manifest;
-- bound per-file size (`MemLimits`) before reading.
+- bound per-file size (`MemLimits`) before reading;
+- unpack a bundle that arrives as an archive only within limits — entries, bytes per entry,
+  bytes in total (`MemLimits`) — holding each entry to the size it declares, and refuse an
+  entry whose path would leave the folder it is unpacked into.
 
 Bundles are **plaintext by design** (inspectable, vendor-neutral). Confidentiality is an
 envelope concern — encrypt at rest/in transit with your own tooling. Secrets are never

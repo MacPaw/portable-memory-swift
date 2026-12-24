@@ -93,6 +93,8 @@ let report   = try await BundleImporter().importBundle(MyStore(), from: bundleUR
 let result   = BundleValidator().validate(bundle: bundleURL)                        // L0 check
 ```
 
+`validate(bundle:)`, `importBundle(_:from:)` and `OMPAdapter.toOMP(bundle:outDir:)` take a bundle folder or a **ZIP archive** of one, with the bundle at the archive's top level or in its single top-level folder. The archive is unpacked into a private temporary folder for the length of the call, within `MemLimits` (10,000 entries, 256 MiB per entry, 1 GiB in all); one with a path that could leave that folder (`..`, absolute), a symbolic link or an encrypted entry is refused with a `MemArchiveError` that says why. ZIP and DEFLATE are read in Swift, so there is no new dependency. Exporters write folders.
+
 Ingest another vendor's export with an adapter (mem0, ChatGPT, Claude and the Open Memory Protocol ship in the box):
 
 ```swift
