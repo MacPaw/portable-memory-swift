@@ -46,6 +46,30 @@ independent of the on-disk **format** version (`format` in the manifest).
   Python SDK reports the same issues in the same words, pinned by the new shared vectors
   `Conformance/vectors/manifest-diagnostics.json`.
 
+### Fixed
+
+- **A listed file that is not there is reported as missing wherever the bundle lives.**
+  `BundlePath.safeURL` compares the bundle's folder with the listed file once the symbolic links
+  in both are resolved, and Foundation resolves the links in a path only if the path exists.
+  Where resolving changes the folder's own path — for example a path that starts with
+  `/private/tmp` or `/private/var` on macOS, or a folder reached through a symbolic link — a
+  file that was not there therefore looked as if it lay outside the bundle. `BundleValidator`
+  reported `path escapes the bundle: <path>` instead of `listed file missing: <path>`,
+  `BundleImporter` threw `checksumMismatch` with `(path escapes the bundle)` instead of
+  `(missing)`, and `OMPAdapter.fromOMP` threw `fileOutsideExport` instead of `missingFile`. The
+  bundle was refused either way; only the reason given was wrong, and it was right wherever
+  Foundation gives the folder's path back unchanged (the system temporary directory, for one).
+  `safeURL` now resolves what exists — the file, or else the nearest folder above it that is
+  there — and takes the rest of the path as written, as `os.path.realpath` does for the Python
+  SDK, which already reported these files as missing. What leaves the bundle is refused as
+  before: `..`, an absolute path, a listed file that is itself a symbolic link, a file below a
+  linked folder that leads outside. Two kinds of path that used to be passed on as missing, in
+  the locations where the reason was right, are now refused as leaving the bundle in every
+  location: a missing file below a linked folder that leads outside the bundle, as the Python
+  SDK refuses it, and any file below a link that cannot be followed (its target is missing, it
+  leads back to itself, or the chain of links is longer than the system follows). The Python SDK
+  follows such a link by its text and refuses the file only if that points outside the bundle.
+
 ## [0.5.0] - 2026-12-08
 
 The Open Memory Protocol adapter: a `.mem` bundle as an OMP editors'-draft-v0.6 interchange

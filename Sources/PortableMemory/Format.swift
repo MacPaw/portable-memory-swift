@@ -156,15 +156,64 @@ public enum BundlePath {
     /// string-only check (`isSafe`) is not enough: a crafted bundle can place a symlink at
     /// a string-safe path whose target is `/etc/passwd` or `../outside`. Returns nil if
     /// the entry is itself a symlink or resolves outside the root.
+    ///
+    /// The entry need not exist. A path inside the root that names nothing is returned like
+    /// any other, however `root` is spelled or reached, and the caller finds the file missing
+    /// when it reads it. A path through a link that cannot be followed (its target is
+    /// missing, it leads back to itself, or the chain of links is longer than the system
+    /// follows) is refused: where it would end cannot be told.
     public static func safeURL(_ relativePath: String, in root: URL) -> URL? {
         guard isSafe(relativePath) else { return nil }
         let url = root.appendingPathComponent(relativePath)
         // Reject a symlinked entry outright (defense in depth).
         if (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true { return nil }
-        let rootPath = root.resolvingSymlinksInPath().standardizedFileURL.path
-        let resolved = url.resolvingSymlinksInPath().standardizedFileURL.path
-        guard resolved == rootPath || resolved.hasPrefix(rootPath + "/") else { return nil }
+        guard let rootPath = resolvedPath(root), let resolved = resolvedPath(url),
+              resolved == rootPath || resolved.hasPrefix(rootPath + "/") else { return nil }
         return url
+    }
+
+    /// The path `url` names once the links in it are resolved, whether or not `url` exists;
+    /// nil if a link in it cannot be followed.
+    ///
+    /// Foundation resolves the links in a path only if the path exists (on macOS it then
+    /// also drops a leading `/private` and spells each name as it is on disk). A path that
+    /// does not exist comes back unresolved: only `.` and `..` are taken out of it, as text.
+    /// `safeURL` compares a root, which exists, with an entry, which may not. Resolved by
+    /// Foundation alone, a missing file under a root whose own path changes when resolved
+    /// (`/private/tmp/…`, a folder reached through a link) looked as if it lay outside that
+    /// root.
+    ///
+    /// So Foundation is asked only about what exists: the whole path, or else the longest
+    /// leading part of it that is there. The rest is added as written. If the first name that
+    /// is not there is a link (its target is missing, it leads back to itself, or it starts
+    /// a chain of links longer than the system follows), there is no telling where the path
+    /// would end, and nil is returned. `os.path.realpath`, which the Python SDK uses, resolves
+    /// what exists in the same way; it goes on to follow such a link by its text.
+    private static func resolvedPath(_ url: URL) -> String? {
+        let fm = FileManager.default
+        let path = url.path
+        let slash = UInt8(ascii: "/")
+        // What exists is resolved by Foundation, as it always was here. (So is a path that
+        // is not absolute: there is no root to walk it from.)
+        guard !fm.fileExists(atPath: path), path.utf8.first == slash else {
+            return url.resolvingSymlinksInPath().standardizedFileURL.path
+        }
+        let parts = path.utf8.split(separator: slash).map { String(decoding: $0, as: UTF8.self) }
+        var existing = ""       // the leading part that exists; "" is the file system's root
+        var index = 0           // parts[index...] is what is left
+        while index < parts.count {
+            let next = existing + "/" + parts[index]
+            guard fm.fileExists(atPath: next) else {
+                if (try? fm.destinationOfSymbolicLink(atPath: next)) != nil { return nil }
+                break
+            }
+            existing = next
+            index += 1
+        }
+        let folder = URL(fileURLWithPath: existing.isEmpty ? "/" : existing).resolvingSymlinksInPath().standardizedFileURL
+        guard index < parts.count else { return folder.path }
+        // The rest in one piece: it can be long, and there is nothing on disk to ask about it.
+        return folder.appendingPathComponent(parts[index...].joined(separator: "/")).standardizedFileURL.path
     }
 }
 
