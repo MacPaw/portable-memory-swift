@@ -46,6 +46,17 @@ independent of the on-disk **format** version (`format` in the manifest).
   Python SDK reports the same issues in the same words, pinned by the new shared vectors
   `Conformance/vectors/manifest-diagnostics.json`.
 
+### Fixed
+
+- **`ClaudeAdapter.parseEpisodes(files:)` gave files that share a name the same id.** The
+  episode id was only the frontmatter `name` or the file name, so the `MEMORY.md` of two project
+  directories became one episode in a store that keeps one episode per id. `ClaudeAdapter` now
+  uses the file path as the id of files that would share one (`app/memory/MEMORY`); every other
+  id is unchanged. The Python SDK separates the ids by the same rule (MacPaw/portable-memory#52),
+  and ids are compared as it compares them, scalar by scalar: two ids that differ only in how an
+  accented letter is encoded stay two ids, although Swift's `==` treats them as equal and a store
+  that keys episodes by `String` holds only one of them.
+
 ## [0.5.0] - 2026-12-08
 
 The Open Memory Protocol adapter: a `.mem` bundle as an OMP editors'-draft-v0.6 interchange
