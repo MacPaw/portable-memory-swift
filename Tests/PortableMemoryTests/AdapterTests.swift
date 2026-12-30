@@ -113,6 +113,57 @@ final class AdapterTests: XCTestCase {
         XCTAssertTrue(idx.details.contains("Memory index"))
     }
 
+    func testClaudeFilesSharingANameKeepDistinctIDs() {
+        let eps = ClaudeAdapter.parseEpisodes(files: [
+            ("app/memory/MEMORY.md", "# app index"),
+            ("app/memory/testing.md", "---\nname: testing\n---\nUse pytest.\n"),
+            ("site/memory/MEMORY.md", "# site index"),
+            ("site/memory/tests.md", "---\nname: testing\n---\nUse vitest.\n"),
+            ("site/memory/deploy.md", "Deploys on Friday."),
+        ])
+        XCTAssertEqual(eps.map(\.id), [
+            "app/memory/MEMORY",
+            "app/memory/testing",
+            "site/memory/MEMORY",
+            "site/memory/tests",
+            "deploy",  // no clash, id unchanged
+        ])
+        XCTAssertEqual(eps.map(\.details), [
+            "# app index", "Use pytest.", "# site index", "Use vitest.", "Deploys on Friday.",
+        ])
+    }
+
+    func testClaudePathIDDoesNotClashWithAnotherFile() {
+        // "a" and "b" share a name; the path id "a" is also the default id of "sub/a.md".
+        let eps = ClaudeAdapter.parseEpisodes(files: [
+            ("a.md", "---\nname: testing\n---\none\n"),
+            ("b.md", "---\nname: testing\n---\ntwo\n"),
+            ("sub/a.md", "three"),
+        ])
+        XCTAssertEqual(eps.map(\.id), ["a", "b", "sub/a"])
+        XCTAssertEqual(eps.map(\.details), ["one", "two", "three"])
+    }
+
+    func testClaudeIDsAreComparedByScalarAsInPython() {
+        // To Swift's `==`, "é" as one scalar and as "e" with a combining accent are equal. To
+        // the Python SDK they are two ids, so neither file's id changes (a store keyed by
+        // `String` holds one of the two all the same). And the `.md` of a path is cut even
+        // after U+0600, which Swift joins to the "." as one character.
+        func scalars(_ text: String) -> [Unicode.Scalar] { Array(text.unicodeScalars) }
+        let eps = ClaudeAdapter.parseEpisodes(files: [
+            ("app/caf\u{E9}.md", "one"),
+            ("site/cafe\u{301}.md", "two"),
+            ("p/x\u{600}.md", "---\nname: testing\n---\nthree\n"),
+            ("q/y.md", "---\nname: testing\n---\nfour\n"),
+        ])
+        XCTAssertEqual(eps.map { scalars($0.id) }, [
+            scalars("caf\u{E9}"),
+            scalars("cafe\u{301}"),
+            scalars("p/x\u{600}"),
+            scalars("q/y"),
+        ])
+    }
+
     func testClaudeNoFrontmatter() {
         let eps = ClaudeAdapter.parseEpisodes(files: [("notes.md", "Just a plain note.")])
         XCTAssertEqual(eps[0].details, "Just a plain note.")

@@ -15,8 +15,16 @@ public enum ClaudeAdapter {
     private static let indexFiles: Set<String> = ["MEMORY.md", "CLAUDE.md"]
 
     /// Map memory files — `(path, content)` pairs — onto portable episodes.
+    ///
+    /// An episode's id is the frontmatter `name`, or else the file name without `.md` (a random
+    /// `ep_…` id for a file that has neither). Files that would share an id get their path
+    /// without `.md` instead (`app/memory/MEMORY`). The path is used as given, so pass paths
+    /// relative to the folder being read. Files with no path, and one path given twice, cannot
+    /// be told apart and still share an id.
     public static func parseEpisodes(files: [(path: String, content: String)]) -> [PortableEpisode] {
-        files.compactMap { mapFile(path: $0.path, content: $0.content) }
+        var episodes = files.compactMap { mapFile(path: $0.path, content: $0.content) }
+        separateSharedIDs(&episodes)
+        return episodes
     }
 
     static func mapFile(path: String, content: String) -> PortableEpisode? {
@@ -56,6 +64,68 @@ public enum ClaudeAdapter {
             vaultRefs: [], speaker: nil,
             // RFC-0003 §4: a memory file is the agent's own note.
             claimClass: ClaimClass.asserted, assertedBy: "agent:claude")
+    }
+
+    /// Use the file path as the id of files that would otherwise share one.
+    ///
+    /// Each memory directory has its own `MEMORY.md`, and a store keeps one episode per id.
+    /// Repeats because a path can equal the id of another file (`a.md` next to `sub/a.md`).
+    ///
+    /// Ids and paths are compared scalar by scalar, as the Python SDK compares strings, so that
+    /// this step renames the same files in both SDKs: Swift's `==` and `hasSuffix` compare whole
+    /// characters, and to them two spellings of one accented letter are equal. Two ids that
+    /// differ only in such a spelling are two ids here, and neither changes; a store that keys
+    /// episodes by `String` still holds only one of them.
+    static func separateSharedIDs(_ episodes: inout [PortableEpisode]) {
+        // Every distinct id gets a number, so that a round counts and compares numbers and the
+        // text of an id is read once, however many rounds there are.
+        var numbers: [ScalarText: Int] = [:]
+        func number(of id: String) -> Int {
+            let key = ScalarText(text: id)
+            if let known = numbers[key] { return known }
+            let next = numbers.count
+            numbers[key] = next
+            return next
+        }
+        var ids = episodes.map { number(of: $0.id) }
+        // Settled: the file has its path as its id, or has no path. It does not change again.
+        var settled = [Bool](repeating: false, count: episodes.count)
+        var changed: Bool
+        repeat {
+            changed = false
+            // Counted once per round: every file is judged by the ids the round started with.
+            var counts = [Int](repeating: 0, count: numbers.count)
+            for id in ids { counts[id] += 1 }
+            for index in ids.indices where counts[ids[index]] > 1 && !settled[index] {
+                settled[index] = true
+                guard let path = episodes[index].sourceID, !path.isEmpty else { continue }
+                let pathID = withoutMarkdownSuffix(path)
+                let pathNumber = number(of: pathID)
+                guard pathNumber != ids[index] else { continue }
+                ids[index] = pathNumber
+                episodes[index].id = pathID
+                changed = true
+            }
+        } while changed
+    }
+
+    private static func withoutMarkdownSuffix(_ path: String) -> String {
+        let scalars = path.unicodeScalars
+        guard scalars.suffix(3).elementsEqual(".md".unicodeScalars) else { return path }
+        return String(scalars.dropLast(3))
+    }
+
+    /// A string that equals another only scalar for scalar, as strings do in Python.
+    private struct ScalarText: Hashable {
+        let text: String
+
+        static func == (lhs: ScalarText, rhs: ScalarText) -> Bool {
+            lhs.text.unicodeScalars.elementsEqual(rhs.text.unicodeScalars)
+        }
+
+        func hash(into hasher: inout Hasher) {
+            for scalar in text.unicodeScalars { hasher.combine(scalar) }
+        }
     }
 
     /// Parse a leading `---` YAML frontmatter block into a flat dictionary (nested keys
